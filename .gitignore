@@ -31,3 +31,8 @@ __pycache__/
 
 # Contient db_password et admin_passwd en clair. Jamais dans git.
 config/
+
+# Python virtual environment
+.venv/
+venv/
+env/
