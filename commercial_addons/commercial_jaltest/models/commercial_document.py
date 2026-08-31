@@ -12,6 +12,9 @@ class CommercialDocument(models.Model):
     
     document_type = fields.Selection(
         selection=[
+            ('creation_compte', "Création de compte"),
+            ('changement_distributeur', "Changement de distributeur"),
+            ('compte_oet_knorr_bremse', "Compte OET Knorr-Bremse"),
             ('account_creation', "Demande de création de compte"),
             ('distributor_change', "Demande de changement de distributeur"),
             ('kb_diagnostics', "Formulaire KB Diagnostics"),

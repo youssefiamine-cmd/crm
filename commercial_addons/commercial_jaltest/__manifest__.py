@@ -1,7 +1,7 @@
 # Part of the Commercial Jaltest project.
 {
     'name': "Commercial Jaltest",
-    'version': '19.0.14.0.0',
+    'version': '19.0.15.0.0',
     'category': 'Sales',
     'summary': "Import de prospects, passage en contact et suivi documentaire Jaltest",
     'description': """

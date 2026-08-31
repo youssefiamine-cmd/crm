@@ -43,22 +43,33 @@
             </xpath>
 
             <notebook position="inside">
-                <page string="Vue d'ensemble" name="jaltest_overview" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                <!-- ============================================================
+                     Onglet 1 — Informations & qualification
+                     ============================================================ -->
+                <page string="Informations" name="jaltest_overview" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
                     <group>
                         <group string="Qualification" name="commercial_classification">
-                            <field name="contact_full_name" placeholder="Personne à contacter"/>
+                            <field name="contact_full_name" placeholder="Nom du contact principal"/>
+                            <field name="phone" widget="phone" string="Téléphone principal"/>
                             <field name="prospect_status" widget="badge" decoration-success="prospect_status == 'interested'" decoration-danger="prospect_status == 'not_interested'" decoration-warning="prospect_status == 'pending'"/>
                             <field name="commercial_user_id" options="{'no_create': True}"/>
                         </group>
+                        <group string="Identifiants fiscaux &amp; légaux" name="fiscal_ids">
+                            <field name="ice"/>
+                            <field name="rc"/>
+                            <field name="if_fisc" string="IF"/>
+                        </group>
+                    </group>
+                    <group>
                         <group string="Origine" name="commercial_origin">
                             <field name="prospect_date"/>
                             <field name="social_source"/>
                             <field name="jaltest_interest_ids" widget="many2many_tags" options="{'color_field': 'color'}"/>
                             <field name="import_batch" readonly="1" invisible="not import_batch"/>
                         </group>
-                    </group>
-                    <group string="Besoins Jaltest" name="commercial_needs">
-                        <field name="jaltest_needs" nolabel="1" placeholder="Besoins exprimés par le prospect…"/>
+                        <group string="Besoins Jaltest" name="commercial_needs">
+                            <field name="jaltest_needs" nolabel="1" placeholder="Besoins exprimés par le prospect…"/>
+                        </group>
                     </group>
                     <group string="Démonstration" name="commercial_demo_block">
                         <field name="demo_requested"/>
@@ -68,28 +79,32 @@
                     </div>
                 </page>
 
+                <!-- ============================================================
+                     Onglet 2 — Contacts secondaires (liste, bouton Ajouter +)
+                     ============================================================ -->
                 <page string="Contacts secondaires" name="jaltest_contacts" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
-                    <group>
-                        <field name="secondary_contact_id" context="{'default_parent_id': id, 'default_type': 'contact'}"/>
-                        <field name="secondary_contact_function"/>
-                        <field name="secondary_contact_phone" widget="phone"/>
-                        <field name="secondary_contact_email" widget="email"/>
-                    </group>
-                    <div class="mt-2">
-                        <button type="object" name="action_create_secondary_contact" string="Créer un contact secondaire" class="btn-secondary" icon="fa-user-plus"/>
-                    </div>
+                    <field name="secondary_contact_ids" context="{'default_client_id': id}">
+                        <list editable="bottom">
+                            <field name="nom" string="Nom"/>
+                            <field name="email" widget="email"/>
+                            <field name="telephone" widget="phone"/>
+                        </list>
+                    </field>
                 </page>
 
+                <!-- ============================================================
+                     Onglet 3 — Équipements / Licences
+                     ============================================================ -->
                 <page string="Équipements" name="jaltest_equipments" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
                     <field name="equipment_ids" context="{'default_partner_id': id}">
                         <list editable="bottom">
+                            <field name="product_ref" string="Référence"/>
+                            <field name="product_name" string="Nom" readonly="1" force_save="1"/>
+                            <field name="serial_number" string="N° de série"/>
+                            <field name="expiry_date" string="Date d'expiration"/>
                             <field name="product_id"/>
-                            <field name="product_name" readonly="1" force_save="1"/>
-                            <field name="product_ref"/>
-                            <field name="serial_number"/>
                             <field name="hardware_kit"/>
                             <field name="purchase_date"/>
-                            <field name="expiry_date"/>
                             <field name="status" widget="badge" decoration-success="status=='active'" decoration-danger="status=='archived'"/>
                         </list>
                     </field>
@@ -108,8 +123,11 @@
                     </field>
                 </page>
 
+                <!-- ============================================================
+                     Onglet 4 — Documents administratifs
+                     ============================================================ -->
                 <page string="Documents" name="jaltest_documents" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
-                    <field name="document_ids" context="{'default_partner_id': id}">
+                    <field name="document_ids" context="{'default_partner_id': id}" domain="[('document_type', 'in', ['creation_compte','changement_distributeur','compte_oet_knorr_bremse','account_creation','distributor_change','kb_diagnostics','tech_document','other'])]">
                         <list editable="bottom">
                             <field name="name"/>
                             <field name="document_type"/>
@@ -120,6 +138,68 @@
                     </field>
                 </page>
 
+                <!-- ============================================================
+                     Onglet 5 — Démonstrations
+                     ============================================================ -->
+                <page string="Démonstrations" name="jaltest_demos" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="partner_demo_ids" context="{'default_partner_id': id}">
+                        <list>
+                            <field name="name" string="Référence"/>
+                            <field name="date_start" string="Date et heure"/>
+                            <field name="location" string="Lieu"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+
+                <!-- ============================================================
+                     Onglet 6 — Devis
+                     ============================================================ -->
+                <page string="Devis" name="jaltest_devis" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="quotation_ids" readonly="1">
+                        <list>
+                            <field name="name" string="Référence"/>
+                            <field name="date_quotation" string="Date"/>
+                            <field name="amount_total" string="Montant total"/>
+                            <field name="currency_id" string="Devise"/>
+                            <field name="state" widget="badge" decoration-success="state=='accepted'" decoration-warning="state=='sent'" decoration-danger="state=='rejected'"/>
+                        </list>
+                    </field>
+                </page>
+
+                <!-- ============================================================
+                     Onglet 7 — Bons de commande
+                     ============================================================ -->
+                <page string="Bons de commande" name="jaltest_bdc" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="bon_commande_ids" context="{'default_client_id': id}">
+                        <list editable="bottom">
+                            <field name="reference" string="Référence"/>
+                            <field name="devis_id" string="Devis associé"/>
+                            <field name="pdf" filename="pdf_name" widget="binary" string="Fichier PDF"/>
+                            <field name="pdf_name" column_invisible="1"/>
+                            <field name="create_date" string="Date" readonly="1"/>
+                        </list>
+                    </field>
+                </page>
+
+                <!-- ============================================================
+                     Onglet 8 — Factures
+                     ============================================================ -->
+                <page string="Factures" name="jaltest_factures" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="facture_ids" context="{'default_client_id': id}">
+                        <list editable="bottom">
+                            <field name="reference" string="Référence"/>
+                            <field name="bon_commande_id" string="Bon de commande"/>
+                            <field name="pdf" filename="pdf_name" widget="binary" string="Fichier PDF"/>
+                            <field name="pdf_name" column_invisible="1"/>
+                            <field name="create_date" string="Date" readonly="1"/>
+                        </list>
+                    </field>
+                </page>
+
+                <!-- ============================================================
+                     Onglet 9 — SAV
+                     ============================================================ -->
                 <page string="SAV" name="jaltest_support" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
                     <field name="support_case_ids" context="{'default_partner_id': id}">
                         <list>

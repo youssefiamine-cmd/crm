@@ -134,8 +134,21 @@ class ResPartner(models.Model):
     )
 
     # ------------------------------------------------------------------
+    # Identifiants fiscaux & légaux
+    # ------------------------------------------------------------------
+    ice = fields.Char(string="ICE", help="Identifiant Commun de l'Entreprise")
+    rc = fields.Char(string="RC", help="Registre de Commerce")
+    if_fisc = fields.Char(string="IF", help="Identifiant Fiscal")
+
+    # ------------------------------------------------------------------
     # Contact secondaire
     # ------------------------------------------------------------------
+    secondary_contact_ids = fields.One2many(
+        comodel_name='commercial.contact.secondaire',
+        inverse_name='client_id',
+        string="Contacts secondaires",
+    )
+
     secondary_contact_id = fields.Many2one(
         comodel_name='res.partner',
         string="Contact secondaire",
@@ -145,6 +158,34 @@ class ResPartner(models.Model):
     secondary_contact_function = fields.Char(string="Fonction du contact secondaire")
     secondary_contact_phone = fields.Char(string="Téléphone du contact secondaire")
     secondary_contact_email = fields.Char(string="E-mail du contact secondaire")
+
+    # ------------------------------------------------------------------
+    # Démonstrations directes
+    # ------------------------------------------------------------------
+    partner_demo_ids = fields.One2many(
+        comodel_name='commercial.demo',
+        inverse_name='partner_id',
+        string="Démonstrations",
+    )
+
+    # ------------------------------------------------------------------
+    # Devis, bons de commande, factures
+    # ------------------------------------------------------------------
+    quotation_ids = fields.One2many(
+        comodel_name='commercial.quotation',
+        inverse_name='partner_id',
+        string="Devis",
+    )
+    bon_commande_ids = fields.One2many(
+        comodel_name='commercial.bon.commande',
+        inverse_name='client_id',
+        string="Bons de commande",
+    )
+    facture_ids = fields.One2many(
+        comodel_name='commercial.facture',
+        inverse_name='client_id',
+        string="Factures",
+    )
 
     # ------------------------------------------------------------------
     # Équipement Jaltest
