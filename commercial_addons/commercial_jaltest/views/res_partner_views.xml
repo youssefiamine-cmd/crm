@@ -84,11 +84,18 @@
                      ============================================================ -->
                 <page string="Contacts secondaires" name="jaltest_contacts" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
                     <field name="secondary_contact_ids" context="{'default_client_id': id}">
-                        <list editable="bottom">
+                        <list>
                             <field name="nom" string="Nom"/>
                             <field name="email" widget="email"/>
                             <field name="telephone" widget="phone"/>
                         </list>
+                        <form string="Contact secondaire">
+                            <group>
+                                <field name="nom" placeholder="Nom complet"/>
+                                <field name="email" widget="email" placeholder="adresse@exemple.com"/>
+                                <field name="telephone" widget="phone" placeholder="+212 6XX XXX XXX"/>
+                            </group>
+                        </form>
                     </field>
                 </page>
 
