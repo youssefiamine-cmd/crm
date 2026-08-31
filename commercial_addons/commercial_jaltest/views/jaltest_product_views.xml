@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Catalogue produit Jaltest.
+
+         Vues PROPRES au module, jamais une extension héritée des vues
+         Ventes : il n'y a rien à masquer ici, puisque jaltest.product ne
+         porte pas de prix. Retirer une colonne d'une vue héritée de
+         product.template aurait au contraire touché l'app Ventes.
+         ================================================================ -->
+
+    <!-- Kanban : la vue par défaut. Même forme de carte que le catalogue
+         Ventes — nom en gras, référence dessous, description ensuite. -->
+    <record id="view_jaltest_product_kanban" model="ir.ui.view">
+        <field name="name">jaltest.product.kanban</field>
+        <field name="model">jaltest.product</field>
+        <field name="arch" type="xml">
+            <kanban sample="1">
+                <templates>
+                    <t t-name="card">
+                        <div class="fw-bolder fs-5">
+                            <field name="name"/>
+                        </div>
+                        <div class="text-muted">
+                            <field name="default_code"/>
+                        </div>
+                        <div class="text-muted small mt-1">
+                            <field name="description"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- Liste : trois colonnes, atteignable par le sélecteur de vues. -->
+    <record id="view_jaltest_product_list" model="ir.ui.view">
+        <field name="name">jaltest.product.list</field>
+        <field name="model">jaltest.product</field>
+        <field name="arch" type="xml">
+            <list string="Produits Jaltest">
+                <field name="sequence" widget="handle"/>
+                <field name="default_code"/>
+                <field name="name"/>
+                <field name="list_price"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tax_percent" optional="hide"/>
+                <field name="description"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_jaltest_product_form" model="ir.ui.view">
+        <field name="name">jaltest.product.form</field>
+        <field name="model">jaltest.product</field>
+        <field name="arch" type="xml">
+            <form string="Produit Jaltest">
+                <sheet>
+                    <widget name="web_ribbon" title="Archivé" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="Nom du produit"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="default_code" placeholder="JAL-…"/>
+                            <field name="sequence"/>
+                            <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                            <field name="tax_percent" widget="percentage"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="requires_kb_setup"/>
+                        </group>
+                        <group>
+                            <!-- Archiver, jamais supprimer : un unlink retirerait
+                                 le produit des lignes d'équipement qui le
+                                 portent. Le champ est ici pour que le retrait
+                                 soit un geste explicite. -->
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                    </group>
+                    <group string="Description" name="product_description">
+                        <field name="description" nolabel="1" colspan="2"
+                               placeholder="À quoi sert ce produit, ce qu'il contient…"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_jaltest_product_search" model="ir.ui.view">
+        <field name="name">jaltest.product.search</field>
+        <field name="model">jaltest.product</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher un produit">
+                <field name="name"/>
+                <field name="default_code"/>
+                <field name="description"/>
+                <filter name="filter_archived" string="Archivés"
+                        domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_jaltest_product" model="ir.actions.act_window">
+        <field name="name">Produits Jaltest</field>
+        <field name="res_model">jaltest.product</field>
+        <!-- kanban en tête : c'est la vue demandée par défaut, la liste reste
+             à un clic dans le sélecteur de vues. -->
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="view_jaltest_product_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun produit au catalogue</p>
+            <p>Les quatre produits de départ arrivent avec le module ; ajoutez ici les suivants.</p>
+        </field>
+    </record>
+
+</odoo>

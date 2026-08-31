@@ -1,0 +1,350 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Formulaire partenaire : boutons statistiques + onglet Jaltest
+         ================================================================ -->
+    <record id="view_partner_form_commercial_jaltest" model="ir.ui.view">
+        <field name="name">res.partner.form.commercial.jaltest</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <!-- Pas de group_ids sur l'enregistrement : Odoo 19 l'interdit sur une vue
+             héritée en mode extension (ir_ui_view.py:538 _check_groups).
+             La restriction se fait via groups= dans l'arch ci-dessous. -->
+        <field name="arch" type="xml">
+
+            <div name="button_box" position="inside">
+                <button type="object"
+                        name="action_view_commercial_demos"
+                        class="oe_stat_button"
+                        icon="fa-desktop"
+                        groups="commercial_jaltest.group_commercial_user"
+                        invisible="commercial_demo_count == 0">
+                    <field name="commercial_demo_count" widget="statinfo" string="Démonstrations"/>
+                </button>
+                <button type="object"
+                        name="action_view_commercial_deals"
+                        class="oe_stat_button"
+                        icon="fa-folder-open-o"
+                        groups="commercial_jaltest.group_commercial_user"
+                        invisible="commercial_deal_count == 0">
+                    <field name="commercial_deal_count" widget="statinfo" string="Dossiers"/>
+                </button>
+            </div>
+
+            <xpath expr="//field[@name='category_id']" position="after">
+                <div class="oe_inline mt-2" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="commercial_stage" widget="badge" decoration-success="commercial_stage == 'client'" decoration-warning="commercial_stage == 'contact'" decoration-info="commercial_stage == 'prospect'" decoration-danger="commercial_stage == 'lost'"/>
+                    <field name="missing_required_documents" widget="badge" decoration-danger="missing_required_documents" invisible="not missing_required_documents" string="Documents manquants"/>
+                    <span class="badge rounded-pill text-bg-warning" invisible="not next_licence_expiry">Expiration: <field name="next_licence_expiry" class="oe_inline"/></span>
+                    <span class="badge rounded-pill text-bg-danger" invisible="open_support_case_count == 0"><field name="open_support_case_count" class="oe_inline"/> Tickets SAV</span>
+                    <span class="badge rounded-pill text-bg-info" invisible="equipment_count == 0"><field name="equipment_count" class="oe_inline"/> Équipements</span>
+                </div>
+            </xpath>
+
+            <notebook position="inside">
+                <page string="Vue d'ensemble" name="jaltest_overview" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <group>
+                        <group string="Qualification" name="commercial_classification">
+                            <field name="contact_full_name" placeholder="Personne à contacter"/>
+                            <field name="prospect_status" widget="badge" decoration-success="prospect_status == 'interested'" decoration-danger="prospect_status == 'not_interested'" decoration-warning="prospect_status == 'pending'"/>
+                            <field name="commercial_user_id" options="{'no_create': True}"/>
+                        </group>
+                        <group string="Origine" name="commercial_origin">
+                            <field name="prospect_date"/>
+                            <field name="social_source"/>
+                            <field name="jaltest_interest_ids" widget="many2many_tags" options="{'color_field': 'color'}"/>
+                            <field name="import_batch" readonly="1" invisible="not import_batch"/>
+                        </group>
+                    </group>
+                    <group string="Besoins Jaltest" name="commercial_needs">
+                        <field name="jaltest_needs" nolabel="1" placeholder="Besoins exprimés par le prospect…"/>
+                    </group>
+                    <group string="Démonstration" name="commercial_demo_block">
+                        <field name="demo_requested"/>
+                    </group>
+                    <div class="mt-2">
+                        <button type="object" name="action_convert_to_contact" string="Passer en contact" class="btn-primary me-2" icon="fa-arrow-circle-right" invisible="prospect_status != 'interested'"/>
+                    </div>
+                </page>
+
+                <page string="Contacts secondaires" name="jaltest_contacts" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <group>
+                        <field name="secondary_contact_id" context="{'default_parent_id': id, 'default_type': 'contact'}"/>
+                        <field name="secondary_contact_function"/>
+                        <field name="secondary_contact_phone" widget="phone"/>
+                        <field name="secondary_contact_email" widget="email"/>
+                    </group>
+                    <div class="mt-2">
+                        <button type="object" name="action_create_secondary_contact" string="Créer un contact secondaire" class="btn-secondary" icon="fa-user-plus"/>
+                    </div>
+                </page>
+
+                <page string="Équipements" name="jaltest_equipments" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="equipment_ids" context="{'default_partner_id': id}">
+                        <list editable="bottom">
+                            <field name="product_id"/>
+                            <field name="product_name" readonly="1" force_save="1"/>
+                            <field name="product_ref"/>
+                            <field name="serial_number"/>
+                            <field name="hardware_kit"/>
+                            <field name="purchase_date"/>
+                            <field name="expiry_date"/>
+                            <field name="status" widget="badge" decoration-success="status=='active'" decoration-danger="status=='archived'"/>
+                        </list>
+                    </field>
+                </page>
+
+                <page string="Licences" name="jaltest_licences" groups="commercial_jaltest.group_commercial_sales,commercial_jaltest.group_commercial_aftersales">
+                    <field name="licence_ids" context="{'default_partner_id': id}">
+                        <list editable="bottom">
+                            <field name="type_id"/>
+                            <field name="equipment_id"/>
+                            <field name="activation_date"/>
+                            <field name="expiry_date"/>
+                            <field name="rule_id"/>
+                            <field name="status" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+
+                <page string="Documents" name="jaltest_documents" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="document_ids" context="{'default_partner_id': id}">
+                        <list editable="bottom">
+                            <field name="name"/>
+                            <field name="document_type"/>
+                            <field name="file_data" filename="file_name" widget="binary"/>
+                            <field name="file_name" column_invisible="1"/>
+                            <field name="status" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+
+                <page string="SAV" name="jaltest_support" groups="commercial_jaltest.group_commercial_user,commercial_jaltest.group_commercial_aftersales">
+                    <field name="support_case_ids" context="{'default_partner_id': id}">
+                        <list>
+                            <field name="name"/>
+                            <field name="equipment_id"/>
+                            <field name="user_id"/>
+                            <field name="priority"/>
+                            <field name="status" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </notebook>
+
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Liste des prospects : modifiable directement, pour corriger un
+         statut sans ouvrir la fiche.
+
+         prospect_status n'utilise pas widget="badge" ici : BadgeField
+         (web/static/src/views/fields/badge/badge_field.js) n'a pas de mode
+         édition, la cellule deviendrait donc non modifiable. Les
+         decoration-* donnent la couleur tout en gardant la liste éditable.
+         ================================================================ -->
+    <record id="view_partner_list_commercial_jaltest" model="ir.ui.view">
+        <field name="name">res.partner.list.commercial.jaltest</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <list string="Prospects" sample="1" editable="bottom" multi_edit="1">
+                <!-- display="always" : sans cet attribut le bouton n'apparaît
+                     qu'une fois des lignes cochées (utils.js:236, la valeur
+                     par défaut est "selection"). -->
+                <header>
+                    <button name="%(commercial_jaltest.action_commercial_prospect_import)d"
+                            type="action"
+                            string="Importer Excel"
+                            display="always"
+                            class="btn-primary"
+                            icon="fa-upload"/>
+                    <!-- Ici au contraire, pas de display= : la valeur par défaut
+                         « selection » est exactement ce qu'on veut, le bouton
+                         n'existe que lorsque des lignes sont cochées
+                         (list_controller.xml:64, slot rendu sous
+                         t-if="hasSelectedRecords").
+
+                         Le bouton est TOUJOURS actif, volontairement. Il ne peut
+                         pas être désactivé selon le CONTENU de la sélection : le
+                         modificateur passe par evalViewModifier
+                         (list_controller.js:498), évalué contre
+                         model.root.evalContext, qui vaut le contexte de l'action
+                         et rien d'autre (dynamic_list.js:32, getBasicEvalContext
+                         renvoie context / uid / allowed_company_ids /
+                         current_company_id). Aucune valeur de champ n'y figure :
+                         écrire prospect_status ici lèverait
+                         « Name 'prospect_status' is not defined »
+                         (py_interpreter.js:385) et casserait la liste entière.
+
+                         Le tri reste donc côté Python, où il était déjà :
+                         action_convert_to_contact ne convertit que les
+                         « Intéressé », compte les autres et les annonce dans son
+                         compte rendu. Le title= ci-dessous dit à l'avance ce que
+                         le bouton fera d'une sélection mélangée. -->
+                    <button name="action_convert_to_contact"
+                            type="object"
+                            string="Passer en contact"
+                            class="btn-primary"
+                            icon="fa-arrow-circle-right"
+                            title="Convertit les prospects « Intéressé » de la sélection. Les autres sont ignorés, comptés et détaillés dans le compte rendu."
+                            groups="commercial_jaltest.group_commercial_user"/>
+                </header>
+                <!-- Les string= sont posés ICI, sur les nœuds de cette liste, et
+                     jamais sur les champs du modèle : ils ne renomment que cette
+                     colonne. Changer field.string relabellerait aussi le
+                     formulaire du dossier, la vue de recherche, l'aperçu d'import
+                     et les exports.
+
+                     « Téléphone » et « Pays » traduisent phone et country_id, dont
+                     les libellés de base s'affichent en anglais faute de pack de
+                     langue française installé — c'est le même manque que celui
+                     décrit dans HANDOVER pour les noms de pays. Installer le pack
+                     les corrigerait partout ; ces deux string= ne corrigent que
+                     cette liste.
+
+                     social_source n'est plus une colonne. Le champ reste : il est
+                     sur le formulaire, dans l'import, et le regroupement
+                     « Type / Réseau social » de la vue de recherche continue de
+                     fonctionner — un group_by ne demande pas que le champ soit
+                     affiché. -->
+                <field name="name" string="Entreprise"/>
+                <field name="contact_full_name"/>
+                <field name="email" widget="email"/>
+                <field name="phone" widget="phone" string="Téléphone"/>
+                <field name="prospect_date"/>
+                <field name="country_id" options="{'no_create': True}" string="Pays"/>
+                <field name="jaltest_interest_ids" string="Intérêts"
+                       widget="many2many_tags"
+                       width="180px"
+                       options="{'color_field': 'color', 'no_quick_create': True}"/>
+                <field name="prospect_status" string="État"
+                       decoration-success="prospect_status == 'interested'"
+                       decoration-danger="prospect_status == 'not_interested'"
+                       decoration-warning="prospect_status == 'pending'"
+                       decoration-bf="prospect_status == 'interested'"/>
+                <field name="commercial_user_id" widget="many2one_avatar_user" width="28px"/>
+                <field name="import_batch" optional="hide" readonly="1"/>
+                <field name="commercial_stage" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Vue recherche
+         ================================================================ -->
+    <record id="view_partner_search_commercial_jaltest" model="ir.ui.view">
+        <field name="name">res.partner.search.commercial.jaltest</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <search string="Recherche commerciale">
+                <field name="display_name" string="Client/Contact"
+                       filter_domain="['|', '|', ('display_name', 'ilike', self), ('email', 'ilike', self), ('phone', 'ilike', self)]"/>
+                <field name="equipment_ids" string="Numéro de série / Licence" filter_domain="['|', ('equipment_ids.serial_number', 'ilike', self), ('equipment_ids.licence_ids.name', 'ilike', self)]"/>
+                <field name="commercial_deal_ids" string="N° Devis / Facture / BC" filter_domain="['|', '|', ('commercial_deal_ids.quotation_ids.name', 'ilike', self), ('commercial_deal_ids.document_ids.invoice_number', 'ilike', self), ('commercial_deal_ids.name', 'ilike', self)]"/>
+                <!-- Note : pour chercher par cas de support, Odoo 19 permet de le faire si One2many présent, sinon on peut chercher depuis le cas de support -->
+                <field name="commercial_user_id"/>
+                <field name="country_id"/>
+                <field name="jaltest_interest_ids" string="Intérêt"/>
+                <field name="import_batch"/>
+
+                <filter name="filter_interested" string="Intéressé"
+                        domain="[('prospect_status', '=', 'interested')]"/>
+                <filter name="filter_not_interested" string="Non intéressé"
+                        domain="[('prospect_status', '=', 'not_interested')]"/>
+                <filter name="filter_pending" string="À qualifier"
+                        domain="[('prospect_status', '=', 'pending')]"/>
+                <separator/>
+                <filter name="filter_my_prospects" string="Mes prospects"
+                        domain="[('commercial_user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="filter_this_month" string="Ce mois-ci"
+                        domain="[('prospect_date', '&gt;=', (context_today() + relativedelta(day=1)).strftime('%Y-%m-%d')),
+                                 ('prospect_date', '&lt;', (context_today() + relativedelta(months=1, day=1)).strftime('%Y-%m-%d'))]"/>
+                <separator/>
+                <filter name="filter_demo_requested" string="Démonstration demandée"
+                        domain="[('demo_requested', '=', True)]"/>
+                <separator/>
+                <!-- L'expiration se cherche à travers la relation, sans champ
+                     calculé : un « expiré » stocké serait juste le jour de son
+                     écriture et faux le lendemain, sans que rien ne le signale.
+                     Un group_by demanderait ce champ stocké — d'où son absence
+                     ici ; regrouper sur equipment_count reste possible, lui ne
+                     dépend d'aucune date. -->
+                <filter name="filter_has_equipment" string="Avec équipement"
+                        domain="[('equipment_ids', '!=', False)]"/>
+                <filter name="filter_equipment_expired" string="Équipement expiré"
+                        domain="[('equipment_ids.expiry_date', '&lt;', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="filter_equipment_expiring" string="Expire sous 60 jours"
+                        domain="[('equipment_ids.expiry_date', '&gt;=', context_today().strftime('%Y-%m-%d')),
+                                 ('equipment_ids.expiry_date', '&lt;', (context_today() + relativedelta(days=60)).strftime('%Y-%m-%d'))]"/>
+
+                <!-- Pas de string= sur <group> dans une vue de recherche :
+                     search_view.rng ne l'autorise pas (contrairement aux vues
+                     formulaire, qui ne sont pas validées par RNG). -->
+                <group>
+                    <filter name="group_status" string="Statut"
+                            context="{'group_by': 'prospect_status'}"/>
+                    <filter name="group_source" string="Type / Réseau social"
+                            context="{'group_by': 'social_source'}"/>
+                    <!-- Regroupement sur un Many2many : un prospect qui porte
+                         deux gammes apparaît dans les deux groupes, donc la
+                         somme des compteurs dépasse le nombre de fiches.
+                         C'est le comportement attendu, pas une anomalie. -->
+                    <filter name="group_interest" string="Intérêt"
+                            context="{'group_by': 'jaltest_interest_ids'}"/>
+                    <filter name="group_country" string="Pays"
+                            context="{'group_by': 'country_id'}"/>
+                    <filter name="group_batch" string="Lot d'import"
+                            context="{'group_by': 'import_batch'}"/>
+                    <filter name="group_user" string="Commercial"
+                            context="{'group_by': 'commercial_user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Action
+         ================================================================ -->
+    <record id="action_commercial_prospects" model="ir.actions.act_window">
+        <field name="name">Prospects Jaltest</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_partner_search_commercial_jaltest"/>
+        <field name="domain">[('commercial_stage', '=', 'prospect')]</field>
+        <field name="context">{
+            'default_commercial_stage': 'prospect',
+            'default_commercial_user_id': uid,
+            'default_prospect_status': 'pending',
+        }</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun prospect</p>
+            <p>Importez un fichier Excel pour alimenter la liste.</p>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         « Passer en contact » n'a plus d'ir.actions.server, donc plus
+         d'entrée dans le menu Action : une seule route, le bouton de la
+         barre de sélection ci-dessus. Les deux passaient de toute façon par
+         la même méthode Python, action_convert_to_contact.
+
+         L'enregistrement supprimé ici disparaît aussi de la base au
+         prochain -u : _process_end (ir_model.py:2633) efface les xmlid d'un
+         module mis à jour qui ne sont plus chargés, dès lors que noupdate
+         est faux — ce qui est le cas d'un fichier de 'data'
+         (loading.py:59). Aucune migration n'est nécessaire.
+         ================================================================ -->
+
+    <!-- La vue liste dédiée prime sur la liste standard des contacts. -->
+    <record id="action_commercial_prospects_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_partner_list_commercial_jaltest"/>
+        <field name="act_window_id" ref="action_commercial_prospects"/>
+    </record>
+
+</odoo>

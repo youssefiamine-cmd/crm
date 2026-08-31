@@ -1,0 +1,674 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Formulaire : 6 onglets, un par étape documentaire
+         ================================================================ -->
+    <record id="view_commercial_deal_form" model="ir.ui.view">
+        <field name="name">commercial.deal.form</field>
+        <field name="model">commercial.deal</field>
+        <field name="arch" type="xml">
+            <!-- Deux classes, fusionnées avec o_form_view sur le même élément
+                 racine par computeViewClassName (web/.../views/utils.js:56-68 :
+                 split(" ") puis Set, donc les deux survivent).
+
+                 o_jaltest_full_width : cible CE formulaire dans
+                 static/src/scss/jaltest_form_layout.scss.
+
+                 o_field_highlight : mécanisme du coeur pour « force fields to
+                 be displayed with a bottom border even when not hovered »
+                 (web/.../views/fields/fields.scss:5-11). Odoo l'applique de la
+                 même façon, par l'attribut class de l'arch, sur la vue des
+                 paramètres (settings_form_view.xml:5). Il neutralise aussi le
+                 masquage des chevrons many2one et du caret de sélection.
+                 Attention : il désactive également le rappel de bordure des
+                 champs Html (html_editor.backend.scss:50-60) — sans effet ici,
+                 jaltest_needs et closing_note étant des fields.Text. -->
+            <!-- create="0" : un dossier ne se crée que par la conversion depuis
+                 Prospects. Créé à la main il n'aurait ni partenaire ni place
+                 dans le parcours.
+
+                 Attention à ce que cet attribut est et n'est pas. Il est lu par
+                 getActiveActions (web/views/utils.js:157-167) et ne fait que
+                 retirer le bouton : le modèle reste créable par RPC, par import
+                 et par le shell, puisque ir.model.access accorde perm_create=1
+                 aux deux groupes. Ce n'est pas une protection, c'est un
+                 garde-fou d'écran.
+
+                 Effet de bord non optionnel : duplicate vaut
+                 « create ET l'attribut duplicate » (utils.js:164-165), donc
+                 retirer la création retire aussi Dupliquer. Supprimer reste
+                 offert au responsable (perm_unlink=1), pas à l'utilisateur.
+
+                 L'attribut est posé sur l'arch plutôt que par un contexte
+                 {'create': False} sur l'action : View applique le contexte en
+                 écrivant le même attribut (view.js:338-342), mais seulement
+                 pour les vues ouvertes par CETTE action. Or le bouton
+                 statistique de la fiche partenaire ouvre les dossiers par sa
+                 propre act_window (res_partner.py:484-496), qui ne porterait
+                 pas ce contexte. Sur l'arch, la règle voyage avec la vue. -->
+            <form string="Dossier commercial" class="o_jaltest_full_width o_field_highlight"
+                  create="0">
+                <header>
+                    <!-- Plus aucun bouton d'étape depuis 19.0.12.0.0 : l'étape
+                         avance d'elle-même à chaque enregistrement (write() sur
+                         commercial.deal). L'utilisateur remplit et enregistre ;
+                         rien ne lui demande de cliquer pour avancer.
+
+                         Les cinq boutons retirés — Valider le devis joint,
+                         Marquer comme signé, Valider la facture jointe,
+                         Clôturer le dossier, Remettre en brouillon — appelaient
+                         des méthodes qui RESTENT sur le modèle, sans rien qui y
+                         mène depuis l'écran. Les supprimer est une décision
+                         distincte, et elles portent encore des effets de bord
+                         (date de devis, passage du partenaire en client, message
+                         au chatter, date de clôture) que l'avancement
+                         automatique ne reproduit pas.
+
+                         « Planifier une démonstration » avait déjà été retiré
+                         plus tôt, remplacé par le formulaire en ligne de la
+                         section Démonstration.
+
+                         « Annuler » n'a jamais été dans cet en-tête : il vit
+                         plus bas, hors des sections, et c'est la SEULE façon
+                         d'annuler un dossier depuis l'interface. state ne porte
+                         pas group_expand (fields_selection.py:88-90), donc sans
+                         dossier déjà annulé le kanban n'offre aucune colonne
+                         « Annulé » où glisser une carte, et statusbar_visible
+                         n'inclut pas cancel non plus. -->
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="prospect,contact,demo,quotation,signed,invoiced,done"
+                           options="{'clickable': True}"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_demos" type="object"
+                                class="oe_stat_button" icon="fa-desktop"
+                                invisible="demo_count == 0">
+                            <field name="demo_count" widget="statinfo" string="Démonstrations"/>
+                        </button>
+                    </div>
+
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+
+                    <group>
+                        <group name="deal_main">
+                            <!-- Libellés de l'écran : « Entreprise » et « Nom
+                                 complet », les mêmes mots que la liste des
+                                 prospects. Le string= de l'arche l'emporte sur
+                                 celui du modèle et ne relabellise que cette vue. -->
+                            <field name="partner_id" string="Entreprise"
+                                   options="{'no_quick_create': True}"/>
+                            <field name="contact_full_name"
+                                   placeholder="Repris du prospect, modifiable"/>
+                            <!-- Masqué, pas retiré. Le contexte de demo_ids
+                                 plus bas évalue « contact_id » : ce nom ne se
+                                 résout que si le champ est chargé par la vue.
+                                 Supprimer le nœud lèverait « Name 'contact_id'
+                                 is not defined » au chargement du formulaire.
+                                 invisible="1" le garde dans les données du
+                                 record tout en le retirant de l'écran.
+                                 (optional= est un attribut de vue liste : sans
+                                 effet ici, le champ restait visible.) -->
+                            <field name="contact_id" invisible="1"/>
+                        </group>
+                        <group name="deal_assignment">
+                            <field name="user_id" widget="many2one_avatar_user"/>
+                            <field name="company_id" groups="base.group_multi_company"
+                                   options="{'no_create': True}"/>
+                        </group>
+                    </group>
+
+                    <!-- Plus d'onglets : chaque section n'apparaît qu'à l'étape
+                         qui la concerne, lue sur state. La barre d'état en haut
+                         dit où l'on se trouve — c'est elle qui remplace les
+                         onglets comme repère.
+
+                         « Information client » est la seule à sortir de la règle
+                         stricte : elle est aussi visible à prospect et à cancel.
+                         Sans cela, « Remettre en brouillon » (qui remet à
+                         prospect) et « Annuler » laisseraient un formulaire sans
+                         aucune section, donc vide sous l'en-tête. -->
+                    <div name="deal_jaltest"
+                         invisible="state not in ('contact', 'prospect', 'cancel')">
+                            <group string="Besoins Jaltest" name="deal_needs">
+                                <field name="jaltest_interest_ids"
+                                       widget="many2many_tags"
+                                       options="{'color_field': 'color'}"/>
+                                <field name="jaltest_needs" nolabel="1" colspan="2"
+                                       placeholder="Besoins exprimés par le client…"/>
+                            </group>
+
+                            <!-- Le widget binaire standard rend déjà téléverser,
+                                 télécharger et effacer : pas de bouton manuel. -->
+                            <group string="Demande de création de compte client"
+                                   name="deal_account_request"
+                                   invisible="not is_new_client">
+                                <field name="is_new_client" invisible="1"/>
+                                <field name="account_request_filename" invisible="1"/>
+                                <field name="account_request_file"
+                                       filename="account_request_filename"/>
+                            </group>
+
+                            <group string="Matériel d'un autre distributeur" name="deal_third_party_equip">
+                                <field name="has_third_party_equipment"/>
+                                <field name="distributor_change_filename" invisible="1"/>
+                                <field name="distributor_change_file"
+                                       filename="distributor_change_filename"
+                                       invisible="not has_third_party_equipment"/>
+                            </group>
+
+                            <!-- L'équipement appartient au client : le champ
+                                 est un reflet de la fiche partenaire, donc la
+                                 même liste quel que soit le dossier ouvert. -->
+                            <group string="Équipement" name="deal_equipment">
+                                <!-- Pas de <list> en ligne : la vue partagée
+                                     view_jaltest_equipment_list sert les trois
+                                     écrans (ici, la fiche client, et la vue
+                                     autonome). Une sous-vue écrite dans l'arche
+                                     REMPLACE celle du comodèle, si bien que les
+                                     trois colonnes ont dû être ajoutées trois
+                                     fois — et qu'ajouter « Produit » n'en a
+                                     atteint qu'une seule.
+
+                                     Le context reste : il est propre à cet
+                                     écran, la vue partagée ne peut pas le
+                                     porter. -->
+                                <!-- Premier enfant du groupe, donc juste sous le
+                                     titre : un <group string="…"> rend son
+                                     intitulé lui-même et ne peut pas héberger
+                                     de bouton.
+
+                                     type="action" et non type="object" : rien à
+                                     écrire côté Python, la cible plein écran
+                                     vient du target="current" de l'action, et
+                                     test_view_buttons.test_every_action_button_resolves
+                                     couvre déjà ce cas. Un type="object"
+                                     ajouterait une quatrième méthode sans vue
+                                     qui y mène le jour où le bouton partirait. -->
+                                <div colspan="2" class="mb-2">
+                                    <button type="action"
+                                            name="%(commercial_jaltest.action_jaltest_equipment_lookup)d"
+                                            string="Rechercher un équipement"
+                                            icon="fa-search"
+                                            class="btn-link"/>
+                                </div>
+                                <field name="equipment_ids" nolabel="1" colspan="2"
+                                       context="{'default_partner_id': partner_id}"/>
+                            </group>
+
+                            <group string="Contact secondaire" name="deal_secondary_contact">
+                                <group>
+                                    <field name="secondary_contact_id"
+                                           options="{'no_quick_create': True}"/>
+                                    <!-- Fonction retirée de cet écran, pas du modèle :
+                                         le champ est un related vers
+                                         res_partner.secondary_contact_function, qui reste
+                                         affiché et modifiable sur la fiche client. -->
+                                </group>
+                                <group>
+                                    <field name="secondary_contact_phone" widget="phone"/>
+                                    <field name="secondary_contact_email" widget="email"/>
+                                </group>
+                            </group>
+                            <div class="mt-2">
+                                <button type="object"
+                                        name="action_create_secondary_contact"
+                                        string="Créer un contact secondaire"
+                                        class="btn-secondary"
+                                        icon="fa-user-plus"/>
+                            </div>
+                    </div>
+
+                    <!-- 2. Démonstration -->
+                    <div name="deal_demo" invisible="state != 'demo'">
+                            <!-- L'interrupteur vit ici, à côté de la liste qu'il
+                                 remplit : l'activer crée la démonstration et son
+                                 événement d'agenda, qui apparaissent juste en
+                                 dessous.
+
+                                 autosave: False est indispensable. L'option
+                                 vaut True par défaut (boolean_toggle_field.js:36)
+                                 et enregistrerait la fiche au moment même du
+                                 clic — donc créerait la démonstration sans
+                                 laisser la possibilité d'annuler. Avec False,
+                                 l'interrupteur se comporte comme la case
+                                 d'avant : il marque le formulaire modifié, et
+                                 rien n'est écrit avant l'enregistrement. -->
+                            <group>
+                                <group>
+                                    <field name="demo_requested"
+                                           widget="boolean_toggle"
+                                           options="{'autosave': False}"/>
+                                </group>
+                            </group>
+                            <!-- La démonstration en cours, éditée ici même. Les champs
+                                 ne sont ni stockés ni related : ils reflètent la
+                                 démonstration quand elle existe et proposent des
+                                 valeurs sinon, sans rien écrire avant l'enregistrement
+                                 (voir commercial_deal.py, _compute_demo_fields).
+
+                                 Cet écran planifie ; l'Agenda exploite. Le compte rendu,
+                                 la clôture et la suppression d'une démonstration se font
+                                 depuis sa fiche, au menu Agenda. current_demo_id n'est
+                                 donc plus chargé ici : plus aucune expression ne s'y
+                                 réfère depuis que les deux boutons sont partis. -->
+                            <group>
+                                <group>
+                                    <field name="demo_contact_id"
+                                           options="{'no_quick_create': True}"
+                                           readonly="not demo_requested"/>
+                                    <field name="demo_date_start" readonly="not demo_requested"/>
+                                    <field name="demo_duration" widget="float_time"
+                                           readonly="not demo_requested"/>
+                                    <!-- Lieu retiré de cet écran, pas du modèle : la
+                                         démonstration créée ici reprend toujours
+                                         l'adresse du client, parce que
+                                         _create_demo_from_form retombe sur la valeur
+                                         calculée quand le formulaire n'envoie pas la
+                                         clé. Le champ reste modifiable depuis l'Agenda,
+                                         et location reste dans synced_fields. -->
+                                </group>
+                            </group>
+                            <!-- Raccourci pour les clients qui n'en veulent pas :
+                                 visible seulement interrupteur éteint ET dossier
+                                 à l'étape Contact. L'en-tête reste sans bouton
+                                 manuel, comme convenu. -->
+                            <div class="mt-2"
+                                 invisible="demo_requested or state != 'contact'">
+                                <button type="object"
+                                        name="action_skip_demo_to_quotation"
+                                        string="Passer au devis (sans démonstration)"
+                                        class="btn-secondary"/>
+                            </div>
+
+                            <!-- Repliable Bootstrap, vérifié à la main sur ce build :
+                                 collapse.js est dans web.assets_backend et
+                                 compileGenericNode (view_compiler.js:394-402) recopie
+                                 tous les attributs sauf les quatre modificateurs.
+
+                                 Le déclencheur est un <a> et NON un <button> : le
+                                 compilateur traite <button> comme un bouton de vue
+                                 (view_compiler.js:311) et lirait type="button" comme
+                                 un type d'action. -->
+                            <div class="accordion mt-3" id="jaltestPrevDemos"
+                                 invisible="previous_demo_count == 0">
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="jaltestPrevHead">
+                                        <a href="#" role="button"
+                                           class="accordion-button collapsed"
+                                           data-bs-toggle="collapse"
+                                           data-bs-target="#jaltestPrevBody"
+                                           aria-expanded="false"
+                                           aria-controls="jaltestPrevBody">
+                                            Démonstrations précédentes (<field name="previous_demo_count" readonly="1"/>)
+                                        </a>
+                                    </h2>
+                                    <div id="jaltestPrevBody"
+                                         class="accordion-collapse collapse"
+                                         aria-labelledby="jaltestPrevHead"
+                                         data-bs-parent="#jaltestPrevDemos">
+                                        <div class="accordion-body">
+                                            <field name="previous_demo_ids" nolabel="1" readonly="1">
+                                                <list create="0" delete="0" edit="0">
+                                                    <field name="name"/>
+                                                    <field name="date_start"/>
+                                                    <field name="user_id" widget="many2one_avatar_user"/>
+                                                    <field name="result"/>
+                                                    <field name="state"/>
+                                                </list>
+                                            </field>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                    </div>
+
+                    <!-- 3. Devis (Générés dans Odoo) -->
+                    <div name="deal_quotation" invisible="state != 'quotation'">
+                        <div class="alert alert-info" role="status"
+                             invisible="quotation_count &gt; 0">
+                            Créez un devis pour continuer.
+                        </div>
+                        <field name="quotation_ids" nolabel="1" colspan="2" context="{'default_deal_id': id}">
+                            <list string="Devis" decoration-muted="state == 'rejected'" decoration-success="state == 'accepted'">
+                                <field name="name"/>
+                                <field name="date_quotation"/>
+                                <field name="amount_total" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                <field name="currency_id" column_invisible="True"/>
+                                <field name="state" widget="badge" 
+                                       decoration-info="state == 'sent'"
+                                       decoration-success="state == 'accepted'"
+                                       decoration-danger="state == 'rejected'"/>
+                            </list>
+                        </field>
+                        <field name="quotation_count" invisible="1"/>
+                    </div>
+
+                    <!-- 4. Bon de commande -->
+                    <div name="deal_signed_quotation" invisible="state != 'signed'">
+                            <group>
+                                <group>
+                                    <field name="signature_date"/>
+                                    <field name="signed_by"/>
+                                </group>
+                                <group>
+                                    <field name="signed_quotation_pdf_name" invisible="1"/>
+                                </group>
+                            </group>
+                            <div class="alert alert-warning" role="status"
+                                 invisible="signed_quotation_pdf">
+                                Téléversez ici le devis signé par le client (PDF scanné).
+                                Le dossier ne peut pas passer à l'état « Bon de commande » sans ce document.
+                            </div>
+                            <field name="signed_quotation_pdf"
+                                   widget="pdf_viewer"
+                                   filename="signed_quotation_pdf_name"
+                                   nolabel="1"/>
+                    </div>
+
+                    <!-- 5. Facture -->
+                    <div name="deal_invoice" invisible="state != 'invoiced'">
+                            <group>
+                                <group>
+                                    <field name="invoice_date"/>
+                                    <field name="invoice_number"/>
+                                    <field name="invoice_amount" widget="monetary" options="{'currency_field': 'company_currency_id'}"/>
+                                    <field name="company_currency_id" invisible="1"/>
+                                </group>
+                                <group>
+                                    <field name="invoice_pdf_name" invisible="1"/>
+                                </group>
+                            </group>
+                            <div class="alert alert-warning" role="status"
+                                 invisible="invoice_pdf">
+                                Téléversez ici le PDF de la facture.
+                                Le dossier ne peut pas être clôturé sans ce document.
+                            </div>
+                            <field name="invoice_pdf"
+                                   widget="pdf_viewer"
+                                   filename="invoice_pdf_name"
+                                   nolabel="1"/>
+                    </div>
+
+                    <!-- 6. Clôture -->
+                    <div name="deal_closing" invisible="state != 'done'">
+                            <group>
+                                <group>
+                                    <field name="closing_date"/>
+                                </group>
+                            </group>
+                            <field name="closing_note"
+                                   placeholder="Bilan du dossier, points de vigilance, suite à donner…"/>
+
+                    </div>
+
+                    <!-- « Annuler » est SORTI des sections, et il le fallait :
+                         il vivait dans Clôture, qui ne s'affiche plus qu'à l'état
+                         done — or le bouton se cache précisément à done et à
+                         cancel. Laissé dedans, il devenait inatteignable, et
+                         c'est la seule façon d'annuler un dossier depuis
+                         l'interface (state ne porte pas group_expand, donc pas de
+                         colonne « Annulé » au kanban ; statusbar_visible ne
+                         contient pas cancel non plus).
+                         invisible= est repris mot pour mot. -->
+                    <div class="mt-2">
+                        <button name="action_cancel" type="object" string="Annuler"
+                                class="btn-secondary"
+                                invisible="state in ('done', 'cancel')"/>
+                    </div>
+
+                    <!-- Chatter DANS le <sheet>, volontairement.
+                         La position par défaut n'est ni un attribut ni une
+                         préférence : mailLayout() (mail/.../form_renderer.js)
+                         renvoie SIDE_CHATTER dès que la fenêtre atteint
+                         SIZES.XXL, c'est-à-dire 1400 px. Placé dans le sheet,
+                         le compilateur s'arrête avant tout ce calcul
+                         (form_compiler.js, « if chatter is inside sheet, keep
+                         it there ») : le fil de discussion reste sous le
+                         notebook, pleine largeur, quelle que soit la fenêtre.
+                         Aucun CSS, aucun bundle. -->
+                    <chatter/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Liste
+         ================================================================ -->
+    <record id="view_commercial_deal_list" model="ir.ui.view">
+        <field name="name">commercial.deal.list</field>
+        <field name="model">commercial.deal</field>
+        <field name="arch" type="xml">
+            <!-- create="0" : voir la note détaillée sur le formulaire. -->
+            <list string="Contacts Jaltest" sample="1"
+                  create="0"
+                  decoration-muted="state == 'cancel'"
+                  decoration-success="state == 'done'">
+                <!-- Colonnes orientées client. Elles décrivent le partenaire
+                     et non la vente : un client qui a plusieurs dossiers
+                     apparaît donc autant de fois, avec les mêmes valeurs. Choix
+                     assumé — la liste reste sur commercial.deal parce qu'elle
+                     est la route directe vers le formulaire à six onglets.
+                     Aujourd'hui la quasi-totalité des clients n'a qu'un
+                     dossier ; si le rapport change, déplacer la liste sur
+                     res.partner est un changement de vue, pas de données. -->
+                <field name="partner_id" string="Entreprise"/>
+                <field name="contact_full_name"/>
+                <field name="partner_email" string="Email" widget="email"/>
+                <field name="partner_phone" string="Téléphone" widget="phone"/>
+                <!-- Le libellé calculé, pas le booléen : ni case à cocher, ni
+                     risque d'écriture depuis la liste. Le tri et le filtre
+                     passent par le champ réel, via la vue de recherche. -->
+                <field name="demo_requested_label" string="Démo"/>
+                <!-- optional="hide" : mesuré, la colonne est vide sur la
+                     totalité des dossiers (0 sur 8 au 13 août 2026). Elle reste
+                     dans le sélecteur de colonnes pour qui en aurait besoin. -->
+                <field name="secondary_contact_id" string="Contact secondaire"
+                       optional="hide"
+                       options="{'no_create': True}"/>
+                <!-- « Besoins Jaltest » = les gammes, pas le texte libre. -->
+                <field name="jaltest_interest_ids" string="Besoins Jaltest"
+                       widget="many2many_tags"
+                       options="{'color_field': 'color', 'no_edit_color': True}"/>
+                <field name="equipment_count" string="Équip."/>
+                <field name="name" optional="hide"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="hide"/>
+                <field name="signature_date" optional="hide"/>
+                <field name="invoice_date" optional="hide"/>
+                <field name="invoice_number" optional="hide"/>
+                <field name="state" widget="badge" optional="show"
+                       decoration-info="state in ('prospect', 'contact')"
+                       decoration-warning="state in ('demo', 'quotation')"
+                       decoration-success="state in ('signed', 'invoiced', 'done')"
+                       decoration-danger="state == 'cancel'"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="activity_ids" widget="list_activity" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Kanban groupé par état
+         ================================================================ -->
+    <record id="view_commercial_deal_kanban" model="ir.ui.view">
+        <field name="name">commercial.deal.kanban</field>
+        <field name="model">commercial.deal</field>
+        <field name="arch" type="xml">
+            <!-- create="0" ici aussi, sinon le garde-fou ne tient pas : le
+                 kanban figure dans le view_mode de l'action du menu
+                 (list,kanban,form), il est donc à un clic de la liste et
+                 rendrait le bouton Nouveau par sa propre arch.
+                 quick_create="false" ne concerne que la création en ligne dans
+                 une colonne, pas le bouton. -->
+            <kanban default_group_by="state" sample="1" quick_create="false"
+                    create="0">
+                <field name="state"/>
+                <progressbar field="activity_state"
+                             colors='{"planned": "success", "today": "warning", "overdue": "danger"}'/>
+                <templates>
+                    <!-- Quatre lignes, pas davantage : la carte doit se lire
+                         d'un coup d'œil. La référence (DEAL/2026/…) et la date
+                         de signature en ont été retirées — la première figure
+                         déjà dans la liste et sur le formulaire, la seconde ne
+                         dit rien de plus que la colonne où la carte se trouve. -->
+                    <t t-name="card">
+                        <div class="d-flex align-items-baseline mb-1">
+                            <field name="partner_id" class="fw-bolder fs-5 me-2"/>
+                        </div>
+                        <field name="jaltest_interest_ids" widget="many2many_tags"
+                               options="{'color_field': 'color', 'no_edit_color': True}"/>
+                        <!-- Seuils décidés : discret en deçà de 15 jours,
+                             orange de 15 à 30, rouge au-delà. Ternaires
+                             imbriqués dans t-attf-class, la forme qu'emploie
+                             le cœur (project_project_views.xml:462). -->
+                        <div t-attf-class="small mt-1 text-{{ record.days_in_state.raw_value > 30 ? 'danger' : (record.days_in_state.raw_value >= 15 ? 'warning' : 'muted') }}">
+                            <i class="fa fa-clock-o me-1" title="Dans cette étape depuis"/><field name="days_in_state"/> j. dans cette étape
+                        </div>
+                        <footer class="align-items-end">
+                            <field name="user_id" widget="many2one_avatar_user"/>
+                            <field name="activity_ids" widget="kanban_activity" class="ms-auto"/>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Recherche
+         ================================================================ -->
+    <record id="view_commercial_deal_search" model="ir.ui.view">
+        <field name="name">commercial.deal.search</field>
+        <field name="model">commercial.deal</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher un contact">
+                <field name="name" string="Référence"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <field name="invoice_number"/>
+
+                <filter name="filter_my_deals" string="Mes contacts"
+                        domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="filter_contact" string="Contactés" domain="[('state', '=', 'contact')]"/>
+                <filter name="filter_demo" string="Démonstration" domain="[('state', '=', 'demo')]"/>
+                <filter name="filter_quotation" string="Devis en attente de signature"
+                        domain="[('state', '=', 'quotation')]"/>
+                <filter name="filter_signed" string="Bons de commande" domain="[('state', '=', 'signed')]"/>
+                <filter name="filter_invoiced" string="Facturés" domain="[('state', '=', 'invoiced')]"/>
+                <filter name="filter_done" string="Clôturés" domain="[('state', '=', 'done')]"/>
+                <separator/>
+                <filter name="filter_open" string="En cours"
+                        domain="[('state', 'not in', ('done', 'cancel'))]"/>
+                <separator/>
+                <!-- « Sans mouvement » : state_since comparé à une date
+                     relative, donc aucun champ calculé stocké — même technique
+                     que les filtres d'expiration d'équipement. days_in_state
+                     ne sert qu'à l'affichage de la carte et ne peut pas servir
+                     ici : il n'est pas stocké, donc pas cherchable.
+                     context_today() est une date locale et state_since un
+                     datetime UTC ; l'écart d'un fuseau ne pèse rien sur un
+                     seuil exprimé en semaines. -->
+                <filter name="filter_stuck_15" string="Sans mouvement depuis 15 jours"
+                        domain="[('state_since', '&lt;', (context_today() - relativedelta(days=15)).strftime('%Y-%m-%d'))]"/>
+                <filter name="filter_stuck_30" string="Sans mouvement depuis 30 jours"
+                        domain="[('state_since', '&lt;', (context_today() - relativedelta(days=30)).strftime('%Y-%m-%d'))]"/>
+                <separator/>
+                <!-- La colonne « Démonstration » affiche un libellé calculé,
+                     donc ni triable ni cherchable. Le tri et le filtre passent
+                     ici, sur le booléen réel — c'est ce qui rend le libellé
+                     acceptable en affichage seul.
+                     Attention : filter_demo ci-dessus est autre chose, c'est
+                     l'étape du pipeline (state = 'demo'), pas la demande. -->
+                <filter name="filter_demo_requested" string="Démonstration demandée"
+                        domain="[('demo_requested', '=', True)]"/>
+                <filter name="filter_demo_not_requested" string="Sans demande de démonstration"
+                        domain="[('demo_requested', '=', False)]"/>
+
+                <group>
+                    <filter name="group_state" string="État" context="{'group_by': 'state'}"/>
+                    <filter name="group_demo_requested" string="Démonstration"
+                            context="{'group_by': 'demo_requested'}"/>
+                    <filter name="group_user" string="Commercial" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_partner" string="Client" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Action
+         ================================================================ -->
+    <record id="action_commercial_deal_list" model="ir.actions.act_window">
+        <field name="name">Contacts Jaltest</field>
+        <field name="res_model">commercial.deal</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="search_view_id" ref="view_commercial_deal_search"/>
+        <field name="context">{'default_user_id': uid}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun contact pour le moment</p>
+            <p>Les contacts arrivent depuis la liste des prospects, via « Passer en contact ».</p>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Action Pipeline : le même modèle, la même recherche et le MÊME
+         kanban que ci-dessus — une seule arche de carte, sciemment. Deux
+         vues qui ne différeraient que par le contenu de la carte
+         finiraient par diverger.
+
+         Elle s'ouvre sur le kanban et sur TOUS les dossiers : plus aucun
+         filtre par défaut depuis 19.0.13.0.0. « En cours » reste dans la
+         vue de recherche, à appliquer à la main pour masquer Clôturé et
+         Annulé.
+         ================================================================ -->
+    <record id="action_commercial_deal_pipeline" model="ir.actions.act_window">
+        <field name="name">Pipeline Jaltest</field>
+        <field name="res_model">commercial.deal</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="view_commercial_deal_search"/>
+        <field name="context">{'default_user_id': uid}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun dossier</p>
+            <p>Le pipeline montre tous les dossiers, clôturés et annulés compris : appliquez le filtre « En cours » pour les masquer.</p>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Dashboard: Graph et Pivot
+         ================================================================ -->
+    <record id="view_commercial_deal_graph" model="ir.ui.view">
+        <field name="name">commercial.deal.graph</field>
+        <field name="model">commercial.deal</field>
+        <field name="arch" type="xml">
+            <graph string="Analyse des dossiers" type="bar">
+                <field name="state" type="row"/>
+                <field name="invoice_amount" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_commercial_deal_pivot" model="ir.ui.view">
+        <field name="name">commercial.deal.pivot</field>
+        <field name="model">commercial.deal</field>
+        <field name="arch" type="xml">
+            <pivot string="Analyse des dossiers">
+                <field name="state" type="row"/>
+                <field name="user_id" type="col"/>
+                <field name="invoice_amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_commercial_deal_dashboard" model="ir.actions.act_window">
+        <field name="name">Tableau de bord</field>
+        <field name="res_model">commercial.deal</field>
+        <field name="view_mode">graph,pivot,kanban,list,form</field>
+        <field name="context">{'search_default_my_deals': 1}</field>
+    </record>
+
+</odoo>

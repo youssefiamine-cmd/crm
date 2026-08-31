@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Assistant d'import
+         ================================================================ -->
+    <record id="view_prospect_import_form" model="ir.ui.view">
+        <field name="name">commercial.prospect.import.form</field>
+        <field name="model">commercial.prospect.import</field>
+        <field name="arch" type="xml">
+            <form string="Importer des prospects">
+
+                <!-- ======== Étape 1 : le fichier ======== -->
+                <div invisible="state != 'upload'">
+                    <div class="alert alert-info" role="status">
+                        <p class="mb-1">
+                            Colonnes attendues, dans n'importe quel ordre :
+                            <b>Entreprise</b>, <b>Nom complet</b>, <b>Email</b>,
+                            <b>Téléphone</b>, <b>Date</b>, <b>Pays</b>,
+                            <b>Intérêts</b>, <b>État</b>,
+                            <b>Type / Réseau social</b>.
+                        </p>
+                        <p class="mb-0">
+                            Les majuscules, les accents et les espaces en trop n'ont
+                            pas d'importance. Les colonnes supplémentaires et les
+                            lignes vides sont ignorées. Rien n'est enregistré avant
+                            votre confirmation.
+                        </p>
+                    </div>
+                    <group>
+                        <field name="file_data" filename="file_name"
+                               required="state == 'upload'"/>
+                        <field name="file_name" invisible="1"/>
+                    </group>
+                </div>
+
+                <!-- ======== Étape 2 : l'aperçu ======== -->
+                <div invisible="state != 'preview'">
+                    <group>
+                        <group string="Résultat de l'analyse">
+                            <field name="row_count"/>
+                            <field name="valid_count"/>
+                            <field name="duplicate_count"/>
+                            <field name="rejected_count"/>
+                        </group>
+                        <group string="Détails">
+                            <field name="empty_count"/>
+                            <field name="country_unmatched_count"/>
+                            <field name="ignored_columns" invisible="not ignored_columns"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-secondary" role="status">
+                        Aucun prospect n'a encore été créé. Cliquez sur
+                        <b>Importer</b> pour écrire les
+                        <field name="valid_count" readonly="1" class="oe_inline"/>
+                        ligne(s) valide(s), ou sur <b>Annuler</b> : dans ce cas rien
+                        ne sera enregistré.
+                    </div>
+                    <field name="preview_html" nolabel="1" readonly="1"/>
+                    <field name="rejected_file" invisible="1"/>
+                    <field name="rejected_file_name" invisible="1"/>
+                </div>
+
+                <!-- ======== Étape 3 : terminé ======== -->
+                <div invisible="state != 'done'">
+                    <div class="alert alert-success" role="status">
+                        <b><field name="created_count" readonly="1" class="oe_inline"/></b>
+                        prospect(s) créé(s).
+                    </div>
+                    <group>
+                        <field name="import_batch" readonly="1"/>
+                        <field name="duplicate_count" readonly="1"/>
+                        <field name="rejected_count" readonly="1"/>
+                    </group>
+                </div>
+
+                <field name="state" invisible="1"/>
+                <field name="template_file" invisible="1"/>
+                <field name="template_file_name" invisible="1"/>
+
+                <footer>
+                    <button name="action_preview" type="object" string="Analyser le fichier"
+                            class="btn-primary" invisible="state != 'upload'"/>
+                    <button name="action_download_template" type="object"
+                            string="Télécharger le modèle" class="btn-secondary"
+                            invisible="state != 'upload'"/>
+
+                    <button name="action_import" type="object" string="Importer"
+                            class="btn-primary" invisible="state != 'preview'"
+                            confirm="Créer les prospects valides ? Cette action écrit dans la base."/>
+                    <button name="action_download_rejected" type="object"
+                            string="Télécharger les lignes rejetées" class="btn-secondary"
+                            invisible="state != 'preview' or not rejected_file"/>
+
+                    <button name="action_open_imported" type="object"
+                            string="Voir les prospects importés" class="btn-primary"
+                            invisible="state != 'done'"/>
+
+                    <button string="Annuler" class="btn-secondary" special="cancel"
+                            invisible="state == 'done'"/>
+                    <button string="Fermer" class="btn-secondary" special="cancel"
+                            invisible="state != 'done'"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_commercial_prospect_import" model="ir.actions.act_window">
+        <field name="name">Importer des prospects</field>
+        <field name="res_model">commercial.prospect.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+</odoo>

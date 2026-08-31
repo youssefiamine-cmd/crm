@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Menu racine. Trois entrées, pas davantage : le module ne sert
+         qu'un seul parcours (import → passage en contact → suivi).
+
+         L'ordre suit le déroulé de la journée : on part des prospects,
+         on travaille les contacts, et l'agenda n'est qu'une consultation.
+         ================================================================ -->
+    <menuitem id="menu_commercial_jaltest_root"
+              name="Commercial Jaltest"
+              sequence="15"
+              groups="commercial_jaltest.group_commercial_sales,commercial_jaltest.group_commercial_aftersales"/>
+
+    <!-- ================================================================
+         1. Prospects : la liste importée, point de départ de la journée
+         ================================================================ -->
+    <menuitem id="menu_commercial_prospects"
+              name="Prospects"
+              parent="menu_commercial_jaltest_root"
+              action="action_commercial_prospects"
+              sequence="10"/>
+
+    <!-- ================================================================
+         2. Contacts : les dossiers commerciaux en cours de traitement
+         ================================================================ -->
+    <menuitem id="menu_commercial_contacts"
+              name="Contacts"
+              parent="menu_commercial_jaltest_root"
+              action="action_commercial_deal_list"
+              sequence="20"/>
+
+    <!-- ================================================================
+         3. Produits : le catalogue Jaltest. Entre Contacts et Pipeline —
+         sequence 22, strictement entre 20 et 25.
+         ================================================================ -->
+    <menuitem id="menu_commercial_products"
+              name="Produits"
+              parent="menu_commercial_jaltest_root"
+              action="action_jaltest_product"
+              sequence="22"/>
+
+    <!-- ================================================================
+         4. Pipeline : les mêmes dossiers que Contacts, vus par étape.
+         Après Contacts, parce que la liste reste la route de travail
+         quotidienne vers le formulaire à six onglets ; le kanban sert à
+         voir où ça bloque, pas à saisir.
+         ================================================================ -->
+    <menuitem id="menu_commercial_pipeline"
+              name="Pipeline"
+              parent="menu_commercial_jaltest_root"
+              action="action_commercial_deal_pipeline"
+              sequence="25"/>
+
+    <!-- ================================================================
+         4. Agenda : consultation, donc en dernier.
+         ================================================================ -->
+    <menuitem id="menu_commercial_calendar"
+              name="Agenda"
+              parent="menu_commercial_jaltest_root"
+              action="action_commercial_demo"
+              sequence="30"/>
+
+    <!-- ================================================================
+         6. Tableau de bord : analyse et pivot
+         ================================================================ -->
+    <menuitem id="menu_commercial_dashboard"
+              name="Tableau de bord"
+              parent="menu_commercial_jaltest_root"
+              action="action_commercial_dashboard"
+              sequence="5"/>
+
+</odoo>

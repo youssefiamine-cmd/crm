@@ -1,0 +1,59 @@
+// Part of the Commercial Jaltest project.
+//
+// Palette relevee au pixel sur design_mockup.png (914 x 573), et non estimee
+// a l'oeil : chaque valeur est la couleur dominante d'une region echantillonnee
+// du fichier. Les deux valeurs marquees APPROXIMATIF sont des bordures ou du
+// texte antialiases — aucun pixel ne porte la vraie valeur CSS, elles sont donc
+// la meilleure lecture possible d'une image matricielle, pas une certitude.
+//
+// Ce fichier ne contient QUE des variables. Aucune regle, aucun selecteur :
+// il est charge en premier dans le bundle pour que list.scss et layout.scss
+// puissent s'y referer. Odoo compile le bundle d'un seul tenant, c'est ce qui
+// rend ces $variables visibles dans les fichiers suivants — et c'est la raison
+// pour laquelle l'ordre de declaration dans le manifeste est porteur.
+
+// ---------------------------------------------------------------------------
+// Bleus — il y en a DEUX, ce n'est pas une nuance accidentelle du mockup.
+// La barre superieure est nettement plus sombre que le bleu d'accent.
+// ---------------------------------------------------------------------------
+$cj-blue-dark:      #0A5C9E;   // barre superieure
+$cj-blue:           #0B6FC0;   // en-tete de liste, bouton primaire, item actif
+
+// ---------------------------------------------------------------------------
+// Fonds
+// ---------------------------------------------------------------------------
+$cj-page-bg:        #F4FAFF;   // zone de contenu — bleu tres pale, PAS du blanc
+$cj-sidebar-bg:     #FFFFFF;   // la barre laterale, elle, est blanche
+
+// Zebrage des lignes de liste. SEULE VALEUR DE CE FICHIER QUI NE VIENT PAS DU
+// MOCKUP : design_mockup.png ne montre aucune alternance de fond. C'est un
+// choix delibere, pas un releve, et il est note ici pour qu'on ne le prenne pas
+// pour une mesure comme les autres.
+$cj-row-alt:        #F7FBFE;
+
+// ---------------------------------------------------------------------------
+// Texte et bordures
+// ---------------------------------------------------------------------------
+$cj-sidebar-text:   #3F5666;   // APPROXIMATIF (texte antialiase)
+$cj-border:         #D5E5F3;   // APPROXIMATIF (bordure 1px antialiasee)
+
+// ---------------------------------------------------------------------------
+// Pastilles de statut.
+//
+// Trois seulement : prospect_status ne porte que interested / not_interested /
+// pending. La quatrieme pastille du mockup (« Relance ») n'a aucune cle en
+// base et a ete explicitement sortie du perimetre — ne pas en inventer une.
+//
+// Les couleurs ne suivent PAS les decoration-* actuelles : pending est amber
+// dans la vue et bleu dans le mockup, not_interested est rouge dans la vue et
+// gris dans le mockup. list.scss devra donc surcharger les couleurs, et pas
+// seulement poser une forme de pastille.
+// ---------------------------------------------------------------------------
+$cj-pill-pending-bg:          #E1F0FB;
+$cj-pill-pending-text:        #0B6FC0;
+
+$cj-pill-interested-bg:       #E2F4E9;
+$cj-pill-interested-text:     #1E8E4E;
+
+$cj-pill-not-interested-bg:   #EDF2F6;
+$cj-pill-not-interested-text: #63798B;

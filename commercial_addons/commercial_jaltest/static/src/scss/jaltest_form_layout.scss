@@ -1,0 +1,109 @@
+// Part of the Commercial Jaltest project.
+//
+// Mise en page du formulaire de dossier : feuille centrée, un seul ascenseur.
+//
+// Tout est portée par .o_jaltest_full_width, classe posée sur le <form> du
+// dossier commercial uniquement. computeViewClassName (web/.../views/utils.js:56)
+// fusionne la classe de l'arch avec o_form_view, o_view_controller et
+// o_xxl_form_view : elles se retrouvent donc sur le MÊME élément, ce qui suffit
+// à passer devant les règles du coeur par simple spécificité, sans !important.
+//
+// Les variables SCSS du coeur employées ici ($spacers) sont utilisées par
+// web/.../form_controller.scss dans CE bundle : leur portée est vérifiée, pas
+// supposée. Une variable absente ferait échouer la compilation et rendrait le
+// client web blanc en HTTP 200.
+
+.o_form_view.o_jaltest_full_width {
+
+    // ------------------------------------------------------------------
+    // 1. Feuille centrée, fond gris visible de chaque côté
+    //
+    // Le plafond de largeur vient du coeur et n'est PLUS touché ici :
+    //     .o_form_view .o_form_sheet_bg { width:100%; max-width:1400px;
+    //                                     margin-right:auto; }
+    // (form_controller.scss:239-240 ; $o-form-view-sheet-max-width = 1400px,
+    // form/form.variables.scss:4).
+    //
+    // Le gris n'est pas peint par la feuille : il vient de .o_web_client
+    // (webclient/webclient.scss:26, $o-webclient-background-color = #f8f9fa)
+    // et apparaît partout où la feuille ne s'étend pas.
+    //
+    // Le coeur ne pose que margin-right:auto (« Always align to le left ») :
+    // la feuille est donc collée à gauche, gris à droite seulement.
+    // margin-left:auto la recentre — gris des deux côtés.
+    //
+    // Le plafond de largeur et l'ascenseur interne sont deux règles
+    // indépendantes : celle-ci est inconditionnelle, celle du bloc 2 n'existe
+    // qu'à partir de 1400px. Les rétablir séparément est donc possible.
+    // ------------------------------------------------------------------
+    .o_form_sheet_bg {
+        margin-left: auto;
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Ascenseur unique
+    //
+    // Le bloc .o_form_view.o_xxl_form_view (form_controller.scss:1095-1107)
+    // donne overflow:auto au fond de feuille afin qu'il défile à côté du
+    // chatter latéral. Ce bloc n'est actif qu'à partir de SIZES.XXL, soit
+    // 1400px (form_controller.js:698-711 + ui_service.js MEDIAS_BREAKPOINTS[5]).
+    //
+    // Le chatter est désormais DANS le <sheet> : il n'y a plus de colonne
+    // latérale, donc plus de raison d'avoir un conteneur de défilement
+    // interne. En le retirant, le défilement revient à .o_content, qui est
+    // l'ascenseur standard du client web (webclient_layout.scss:72-75 :
+    // .o_content { overflow:auto; height:100% }).
+    //
+    // À noter : le backend Odoo ne fait jamais défiler la fenêtre elle-même ;
+    // .o_content est un conteneur à hauteur fixe. On obtient donc UN seul
+    // ascenseur, celui d'Odoo — pas l'ascenseur natif du document.
+    // ------------------------------------------------------------------
+    &.o_xxl_form_view {
+
+        .o_form_view_container {
+            // Coeur : width:1px, valeur technique pour que le flex du chatter
+            // latéral recalcule correctement. Sans chatter à côté, elle n'a
+            // plus lieu d'être.
+            width: auto;
+        }
+
+        .o_form_sheet_bg {
+            overflow: visible;   // coeur : auto -> c'était l'ascenseur interne
+            flex: 1 1 auto;      // coeur : 2 1 990px
+            height: auto;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Le chatter : bande grise standard, pas une carte
+    //
+    // Le tag est enfant de <sheet> : le compilateur sort en form_compiler.js
+    // :71-73 (« if chatter is inside sheet, keep it there »), donc le wrapper
+    // ne reçoit aucune classe de mise en page — ni « mt-4 mt-md-0 », ni
+    // « o-aside » (ligne 111, jamais atteinte ; isChatterAside est figé à
+    // "false" ligne 67). Inutile donc de scoper en :not(.o-aside) : la classe
+    // est structurellement inatteignable ici.
+    //
+    // Technique reprise de .o-isInFormSheetBg (form_compiler.js:88, valeurs en
+    // mail/.../form_renderer.scss:19-22) : marge négative égale au padding
+    // horizontal du parent, pour que la bande sorte de ce padding.
+    // Nuance : le coeur annule --formView-sheetBg-padding-x car son chatter est
+    // inséré dans .o_form_sheet_bg (ligne 92) ; ici le parent est
+    // .o_form_sheet, donc on annule --formView-sheet-padding-x
+    // (form_controller.scss:250/269/274 : 1rem, 1.5rem dès lg, 1rem dès xxl —
+    // une valeur en dur serait fausse entre 992 et 1399px).
+    //
+    // width:auto est indispensable : le coeur pose width:100%, et des marges
+    // négatives sur une largeur explicite décalent la boîte au lieu de
+    // l'élargir. C'est le rôle de « w-auto », ajouté avec o-isInFormSheetBg.
+    //
+    // Le fond gris, l'espacement bas et le centrage du fil restent ceux du
+    // coeur (form_renderer.scss:6, 24-27 et bloc Style).
+    // ------------------------------------------------------------------
+    .o-mail-Form-chatter {
+        width: auto;
+        margin-top: map-get($spacers, 4);   // = 1.5rem, le « mt-4 » du coeur
+        margin-left:  calc(var(--formView-sheet-padding-x) * -1);
+        margin-right: calc(var(--formView-sheet-padding-x) * -1);
+    }
+}

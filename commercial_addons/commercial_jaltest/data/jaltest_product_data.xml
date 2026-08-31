@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Catalogue produit Jaltest, valeurs de départ.
+
+         noupdate="1", contrairement au catalogue des gammes : ces quatre
+         articles sont des données de travail, pas une nomenclature dont le
+         code fait loi. Une correction faite à l'écran — libellé, description,
+         séquence — doit survivre au prochain -u, et c'est exactement ce que
+         noupdate garantit : Odoo crée l'enregistrement s'il manque, et ne le
+         réécrit plus jamais ensuite.
+
+         Corollaire à connaître : corriger une ligne CI-DESSOUS n'atteindra
+         PAS une base où le module est déjà installé. Pour propager une
+         correction, il faut la faire à l'écran, ou passer par un script de
+         migration.
+
+         Les références reprennent celles déjà utilisées dans la base de
+         développement (JAL-CAB-OBD16, JAL-DEV-LINK2, JAL-LIC-TRUCK,
+         JAL-FORM-1J), pour que les deux vocabulaires coïncident.
+         ================================================================ -->
+    <data noupdate="1">
+
+        <record id="product_lic_truck" model="jaltest.product">
+            <field name="name">Licence Jaltest Diagnostics - Truck</field>
+            <field name="default_code">JAL-LIC-TRUCK</field>
+            <field name="description">Licence annuelle de diagnostic poids lourd. La référence portée par le matériel est celle du catalogue ; la date d'expiration et le numéro de série appartiennent à l'exemplaire.</field>
+            <field name="sequence">10</field>
+        </record>
+
+        <record id="product_dev_link2" model="jaltest.product">
+            <field name="name">Interface Jaltest Link 2.0</field>
+            <field name="default_code">JAL-DEV-LINK2</field>
+            <field name="description">Interface de diagnostic. Chaque exemplaire porte une référence matérielle propre : la référence de la ligne d'équipement se saisit à la main, celle du catalogue n'est qu'une proposition.</field>
+            <field name="sequence">20</field>
+        </record>
+
+        <record id="product_cab_obd16" model="jaltest.product">
+            <field name="name">Câble de diagnostic OBD 16 broches</field>
+            <field name="default_code">JAL-CAB-OBD16</field>
+            <field name="description">Câble OBD 16 broches, avec adaptateur constructeur selon le véhicule.</field>
+            <field name="sequence">30</field>
+        </record>
+
+        <record id="product_form_1j" model="jaltest.product">
+            <field name="name">Formation Jaltest - 1 journée</field>
+            <field name="default_code">JAL-FORM-1J</field>
+            <field name="description">Formation d'une journée à l'utilisation de Jaltest Diagnostics, sur site ou en centre.</field>
+            <field name="sequence">40</field>
+        </record>
+
+    </data>
+
+</odoo>

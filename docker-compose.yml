@@ -1,0 +1,80 @@
+# Environnement Docker DEDIE a commercial_jaltest.
+#
+# Totalement separe de C:\OdooProjects\docker-odoo-v2 (projet jaltest_service)
+# et du serveur natif du poste : aucun port, nom de conteneur, volume, reseau
+# ni nom de base en commun. Voir le tableau des ports dans README.md.
+#
+# Le serveur natif tourne sur 8069 et n'est jamais touche par ce fichier.
+
+services:
+  db:
+    image: postgres:18
+    container_name: cj_postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ}
+      # Pas de PGDATA : meme forme que docker-odoo-v2, qui n'en fixe aucun.
+      # Le cluster s'initialise donc a la racine du bind mount, et non dans un
+      # sous-dossier pgdata/.
+
+    volumes:
+      # Bind mount local — les donnees vivent directement dans ./postgres.
+      # ATTENTION au point de montage : postgres:18 attend /var/lib/postgresql
+      # (et non /var/lib/postgresql/data comme en 17). docker-odoo-v2 tourne en
+      # 17 et monte donc /data ; ici, en 18, ce serait refuse.
+      - ./postgres:/var/lib/postgresql
+
+    ports:
+      # 5434 cote hote : 5432 est au postgres natif, 5433 a docker-odoo-v2.
+      - "${PGPORT_HOST}:5432"
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  odoo:
+    image: odoo:19.0
+    container_name: cj_odoo
+    restart: unless-stopped
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    command: ["odoo", "-c", "/etc/odoo/odoo.conf"]
+
+    ports:
+      # 8071 / 8074 cote hote : 8069 est au serveur natif, 8070 et 8073 a
+      # docker-odoo-v2.
+      - "${ODOO_PORT}:8069"
+      - "${LONGPOLLING_PORT}:8072"
+
+    environment:
+      HOST: db
+      USER: ${POSTGRES_USER}
+      PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ}
+
+    volumes:
+      - ./config/odoo.conf:/etc/odoo/odoo.conf:ro
+      # COPIE locale du module, PAS l'arbre git. L'original editable (avec son
+      # .git, son remote et son historique) vit a
+      # C:\OdooProjects\commercial_addons\commercial_jaltest ; ./commercial_addons
+      # en est une copie sans .git, a recopier a la main apres chaque
+      # changement de code avant que le conteneur ne le voie. Voir README.
+      - ./commercial_addons:/mnt/extra-addons
+      # Bind mount local du filestore — meme forme que docker-odoo-v2. Porte
+      # les PDF (devis, facture) ; a restaurer, voir README.
+      - ./filestore:/var/lib/odoo
+      - ./logs:/var/log/odoo
+
+networks:
+  default:
+    # PAS odoo-network : ce reseau appartient a docker-odoo-v2.
+    name: cj-network

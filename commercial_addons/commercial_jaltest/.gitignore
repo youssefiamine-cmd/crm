@@ -1,0 +1,18 @@
+# Python
+*.pyc
+*.pyo
+__pycache__/
+
+# IDE
+.idea/
+.vscode/
+
+# Claude Code : settings.local.json cite des commandes entieres, mots de passe
+# compris. La regle vit ici, dans le depot, et non dans un ignore global propre
+# a une machine : sinon un clone sur un autre poste ne serait plus protege.
+.claude/
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Formulaire
+         ================================================================ -->
+    <record id="view_commercial_demo_form" model="ir.ui.view">
+        <field name="name">commercial.demo.form</field>
+        <field name="model">commercial.demo</field>
+        <field name="arch" type="xml">
+            <form string="Démonstration">
+                <header>
+                    <button name="action_confirm" type="object" string="Confirmer"
+                            class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_done" type="object" string="Marquer comme réalisée"
+                            class="btn-primary" invisible="state != 'confirmed'"/>
+                    <button name="action_cancel" type="object" string="Annuler"
+                            invisible="state in ('done', 'cancel')"/>
+                    <button name="action_draft" type="object" string="Remettre en brouillon"
+                            invisible="state not in ('cancel', 'done')"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,confirmed,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_calendar_event" type="object"
+                                class="oe_stat_button" icon="fa-calendar"
+                                invisible="not calendar_event_id">
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Agenda</span>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+
+                    <group>
+                        <group string="Client" name="demo_partner">
+                            <field name="partner_id" options="{'no_quick_create': True}"/>
+                            <field name="contact_id" options="{'no_quick_create': True}"/>
+                            <field name="user_id" widget="many2one_avatar_user"/>
+                            <field name="deal_id" options="{'no_create': True}"/>
+                        </group>
+                        <group string="Planification" name="demo_planning">
+                            <field name="date_start"/>
+                            <field name="duration" widget="float_time"/>
+                            <field name="date_stop"/>
+                            <field name="location"/>
+                            <field name="calendar_event_id" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"
+                                   options="{'no_create': True}"/>
+                        </group>
+                    </group>
+
+                    <group string="Résultat" name="demo_result" invisible="state != 'done'">
+                        <field name="result" required="state == 'done'"/>
+                    </group>
+
+                    <notebook>
+                        <page string="Compte rendu" name="demo_notes">
+                            <field name="notes" placeholder="Déroulé de la démonstration, retours du client…"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Liste
+         ================================================================ -->
+    <record id="view_commercial_demo_list" model="ir.ui.view">
+        <field name="name">commercial.demo.list</field>
+        <field name="model">commercial.demo</field>
+        <field name="arch" type="xml">
+            <list string="Démonstrations" sample="1"
+                  decoration-muted="state == 'cancel'"
+                  decoration-success="state == 'done'"
+                  decoration-bf="state == 'confirmed'">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="contact_id" optional="hide"/>
+                <field name="user_id" widget="many2one_avatar_user"/>
+                <field name="date_start"/>
+                <field name="date_stop" optional="hide"/>
+                <field name="duration" widget="float_time" sum="Total heures" optional="show"/>
+                <field name="location" optional="hide"/>
+                <field name="deal_id" optional="hide"/>
+                <field name="result" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-warning="state == 'confirmed'"
+                       decoration-success="state == 'done'"
+                       decoration-danger="state == 'cancel'"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="activity_ids" widget="list_activity" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Kanban (groupé par état)
+         ================================================================ -->
+    <record id="view_commercial_demo_kanban" model="ir.ui.view">
+        <field name="name">commercial.demo.kanban</field>
+        <field name="model">commercial.demo</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" sample="1" quick_create="false">
+                <field name="state"/>
+                <!-- La barre de progression porte sur activity_state : l'utiliser sur
+                     state donnerait un seul segment par colonne, puisque le kanban
+                     est déjà groupé par state. -->
+                <progressbar field="activity_state"
+                             colors='{"planned": "success", "today": "warning", "overdue": "danger"}'/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex align-items-baseline mb-1">
+                            <field name="partner_id" class="fw-bolder fs-5 me-2"/>
+                            <field name="name" class="text-muted ms-auto flex-shrink-0"/>
+                        </div>
+                        <div class="text-muted">
+                            <i class="fa fa-calendar me-1" title="Date"/><field name="date_start"/>
+                        </div>
+                        <div class="text-muted" t-if="record.location.raw_value">
+                            <i class="fa fa-map-marker me-1" title="Lieu"/><field name="location"/>
+                        </div>
+                        <footer class="align-items-end">
+                            <field name="user_id" widget="many2one_avatar_user"/>
+                            <div class="ms-auto d-flex align-items-center gap-1">
+                                <field name="result" widget="label_selection"
+                                       options="{'classes': {'interested': 'success', 'to_follow_up': 'warning', 'not_interested': 'danger'}}"/>
+                                <field name="activity_ids" widget="kanban_activity"/>
+                            </div>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Calendrier
+         ================================================================ -->
+    <record id="view_commercial_demo_calendar" model="ir.ui.view">
+        <field name="name">commercial.demo.calendar</field>
+        <field name="model">commercial.demo</field>
+        <field name="arch" type="xml">
+            <calendar string="Démonstrations"
+                      date_start="date_start"
+                      date_stop="date_stop"
+                      color="user_id"
+                      mode="month"
+                      quick_create="false"
+                      event_open_popup="true">
+                <field name="partner_id" filters="1"/>
+                <field name="user_id" filters="1" avatar_field="avatar_128"/>
+                <field name="location"/>
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Recherche
+         ================================================================ -->
+    <record id="view_commercial_demo_search" model="ir.ui.view">
+        <field name="name">commercial.demo.search</field>
+        <field name="model">commercial.demo</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher une démonstration">
+                <field name="name" string="Référence"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <field name="location"/>
+
+                <filter name="filter_my_demos" string="Mes démonstrations"
+                        domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="filter_this_week" string="Cette semaine"
+                        domain="[('date_start', '&gt;=', (context_today() + relativedelta(weeks=-1, days=1, weekday=0)).strftime('%Y-%m-%d')),
+                                 ('date_start', '&lt;', (context_today() + relativedelta(weekday=6)).strftime('%Y-%m-%d'))]"/>
+                <filter name="filter_this_month" string="Ce mois-ci"
+                        domain="[('date_start', '&gt;=', (context_today() + relativedelta(day=1)).strftime('%Y-%m-%d')),
+                                 ('date_start', '&lt;', (context_today() + relativedelta(months=1, day=1)).strftime('%Y-%m-%d'))]"/>
+                <filter name="filter_upcoming" string="À venir"
+                        domain="[('date_start', '&gt;=', datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'))]"/>
+                <separator/>
+                <filter name="filter_draft" string="Brouillon" domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_confirmed" string="Confirmées" domain="[('state', '=', 'confirmed')]"/>
+                <filter name="filter_done" string="Réalisées" domain="[('state', '=', 'done')]"/>
+                <filter name="filter_cancel" string="Annulées" domain="[('state', '=', 'cancel')]"/>
+                <separator/>
+                <filter name="filter_interested" string="Client intéressé"
+                        domain="[('result', '=', 'interested')]"/>
+
+                <group>
+                    <filter name="group_user" string="Commercial"
+                            context="{'group_by': 'user_id'}"/>
+                    <filter name="group_partner" string="Client"
+                            context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_state" string="État"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_result" string="Résultat"
+                            context="{'group_by': 'result'}"/>
+                    <filter name="group_month" string="Mois"
+                            context="{'group_by': 'date_start:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ================================================================
+         Actions
+         ================================================================ -->
+    <record id="action_commercial_demo" model="ir.actions.act_window">
+        <field name="name">Démonstrations Jaltest</field>
+        <field name="res_model">commercial.demo</field>
+        <field name="view_mode">calendar,list,kanban,form</field>
+        <field name="search_view_id" ref="view_commercial_demo_search"/>
+        <field name="context">{'default_user_id': uid}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Planifier une démonstration</p>
+            <p>Confirmez la démonstration pour créer automatiquement l'événement dans l'agenda.</p>
+        </field>
+    </record>
+
+</odoo>

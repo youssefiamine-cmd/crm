@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Recherche d'équipement, plein écran.
+
+         Une liste en ligne n'a PAS de barre de recherche : X2ManyField ne
+         monte qu'un ListRenderer et un pager (x2many_field.xml), jamais un
+         ControlPanel — et c'est le ControlPanel qui porte la SearchBar.
+         Aucun attribut ne change cela, d'où cet écran atteint par un bouton.
+
+         Vues PROPRES à cet écran. view_jaltest_equipment_list n'est pas
+         touchée : elle est editable="bottom" et sert les trois écrans en
+         ligne. Les fondre rendrait celle-ci éditable, ou figerait l'autre.
+         ================================================================ -->
+    <record id="view_jaltest_equipment_lookup_list" model="ir.ui.view">
+        <field name="name">jaltest.equipment.lookup.list</field>
+        <field name="model">jaltest.equipment</field>
+        <field name="arch" type="xml">
+            <!-- Lecture seule : cet écran sert à RETROUVER un matériel, pas à
+                 le corriger. La saisie reste sur le dossier et sur la fiche
+                 client, là où le contexte existe. -->
+            <list string="Équipements" create="0" edit="0" delete="0">
+                <!-- Surtout pas optional="hide" : le client est le premier
+                     repère de la ligne quand on cherche à travers tous les
+                     clients à la fois. -->
+                <field name="partner_id"/>
+                <field name="product_id"/>
+                <field name="product_ref"/>
+                <field name="expiry_date"/>
+                <field name="serial_number"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_jaltest_equipment_lookup_search" model="ir.ui.view">
+        <field name="name">jaltest.equipment.lookup.search</field>
+        <field name="model">jaltest.equipment</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher un équipement">
+                <!-- Une seule entrée « Produit », qui accepte indifféremment un
+                     nom de produit ou une référence : le commercial a l'objet
+                     en main et ne sait pas laquelle des deux il lit.
+
+                     Ancrée sur product_ref (Char) et NON sur product_id
+                     (Many2one), délibérément. search_bar.js:259-261 pose
+                     isParent = true dès que le fieldType vaut many2one — sans
+                     jamais regarder filter_domain — et search_bar.xml:69-76
+                     rend alors un chevron qui déplie des suggestions
+                     d'enregistrements. C'est la deuxième ligne dont on ne veut
+                     pas. Un champ char ne passe par aucune de ces branches et
+                     reste une ligne unique.
+
+                     Le filter_domain, lui, interroge bien les deux côtés :
+                     self est la valeur tapée (idiome du cœur,
+                     sale_order_views.xml:934). -->
+                <field name="product_ref" string="Produit"
+                       filter_domain="['|',
+                                       ('product_id.name', 'ilike', self),
+                                       ('product_ref', 'ilike', self)]"/>
+                <field name="serial_number" string="Numéro de série"/>
+                <field name="partner_id" string="Client"/>
+                <!-- Ni <filter> ni <group> : pas de filtres prédéfinis, pas de
+                     « Grouper par ». Cet écran ne fait que chercher. -->
+            </search>
+        </field>
+    </record>
+
+    <!-- L'action vient APRÈS les deux vues qu'elle nomme : un fichier de
+         données se charge dans l'ordre, et ref() sur un enregistrement pas
+         encore créé échoue au chargement du module. -->
+    <record id="action_jaltest_equipment_lookup" model="ir.actions.act_window">
+        <field name="name">Rechercher un équipement</field>
+        <field name="res_model">jaltest.equipment</field>
+        <field name="view_mode">list</field>
+        <!-- current, pas new : plein écran, et l'on revient par le fil
+             d'Ariane d'Odoo plutôt que par une croix de fenêtre. -->
+        <field name="target">current</field>
+        <field name="search_view_id" ref="view_jaltest_equipment_lookup_search"/>
+        <!-- view_ids épingle la liste en lecture seule ; sans cela l'action
+             prendrait view_jaltest_equipment_list, la liste éditable partagée. -->
+        <field name="view_ids" eval="[
+            (5, 0, 0),
+            (0, 0, {'sequence': 10, 'view_mode': 'list',
+                    'view_id': ref('view_jaltest_equipment_lookup_list')}),
+        ]"/>
+        <!-- AUCUN domaine, volontairement : l'écran montre le matériel de tous
+             les clients, y compris les lignes sans produit au catalogue — la
+             ligne héritée « 70000 » doit rester visible. -->
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun matériel enregistré</p>
+            <p>L'équipement se saisit sur le dossier ou sur la fiche client ; on le retrouve ici.</p>
+        </field>
+    </record>
+
+</odoo>

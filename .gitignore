@@ -1,0 +1,33 @@
+# Le mot de passe de la base vit ici : jamais dans git.
+#
+# Ce n'est pas une precaution theorique — 22 commits de l'historique de
+# commercial_jaltest portent deja un mot de passe de developpement, ce qui
+# oblige ce depot-la a rester prive. On ne recommence pas.
+.env
+
+# Journaux produits par le conteneur (logfile = /var/log/odoo/odoo.log).
+logs/
+*.log
+
+# Donnees des bind mounts — jamais dans git. Postgres et le filestore sont
+# des donnees d'execution, recreees par une restauration (voir README).
+postgres/
+filestore/
+
+# COPIE locale du module. Son depot est ailleurs :
+# C:\OdooProjects\commercial_addons\commercial_jaltest (remote GitHub).
+# Ne jamais la committer ici — ce serait une seconde copie divergente de code
+# qui a deja son propre historique.
+# commercial_addons/  (un-ignored for theme work: module has no .git here)
+
+# Dumps et sauvegardes deposes ici pour une restauration.
+*.dump
+*.sql
+*.zip
+
+# added for theme work
+__pycache__/
+*.pyc
+
+# Contient db_password et admin_passwd en clair. Jamais dans git.
+config/

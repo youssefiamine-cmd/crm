@@ -1,0 +1,509 @@
+// Part of the Commercial Jaltest project.
+//
+// Liste, recherche, boutons primaires et pastilles de statut.
+//
+// PORTEE — a lire avant de modifier quoi que ce soit ici.
+//
+// Aucune classe du DOM n'identifie « l'application Commercial Jaltest » : ni le
+// body, ni .o_action_manager, ni la vue liste ne portent de marqueur d'app. En
+// SCSS seul, les regles 1 a 4 ci-dessous touchent donc TOUTES les listes du
+// backend. Ce n'est pas un oubli, c'est la seule portee atteignable sans
+// toucher au XML.
+//
+// Les PASTILLES, elles, sont scopees strictement, et c'est la que le risque
+// etait reel : decoration-* n'emet pas de classe propre au champ mais les
+// utilitaires Bootstrap generiques text-warning / text-success / text-danger
+// (views/utils.js:169-176, getClassNameFromDecoration). Une regle sur la
+// classe nue repeindrait toutes les listes de tous les modules installes.
+// Chaque regle de pastille est donc compoundee avec
+// td.o_data_cell[name="prospect_status"] — un attribut que le moteur pose
+// depuis le nom du champ (list_renderer.xml:292) et qui n'existe NULLE PART
+// dans odoo/addons (verifie : grep -rl sur tout le dossier, zero occurrence).
+
+// ---------------------------------------------------------------------------
+// 1. En-tete de liste : fond bleu, texte blanc en capitales, coins hauts
+//    arrondis.
+//
+//    border-collapse: separate est OBLIGATOIRE. Bootstrap pose
+//    border-collapse: collapse sur .table, et dans ce mode le navigateur
+//    IGNORE border-radius sur une cellule — le fond ne serait pas rogne et les
+//    coins resteraient carres. border-spacing: 0 conserve l'aspect colle des
+//    bordures, donc le passage en separate ne se voit pas ailleurs.
+// ---------------------------------------------------------------------------
+.o_list_view .o_list_table {
+    border-collapse: separate;
+    border-spacing: 0;
+
+    > thead > tr > th {
+        background-color: $cj-blue;
+        // Les libelles, les fleches de tri et les icones heritent de cette
+        // couleur : sans elle les <i> de tri gardent la couleur de texte par
+        // defaut et disparaissent sur le fond bleu.
+        color: #FFFFFF;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        border-bottom-color: $cj-blue;
+
+        &:hover {
+            background-color: $cj-blue;
+        }
+
+        &:first-child {
+            border-top-left-radius: 0.5rem;
+        }
+
+        &:last-child {
+            border-top-right-radius: 0.5rem;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Survol de ligne — par la VARIABLE de Bootstrap, plus par un background.
+//
+//    LA VERSION PRECEDENTE NE PEIGNAIT RIEN, verifie dans le CSS compile. Elle
+//    posait background-color sur le td :
+//        .o_list_view .o_list_table > tbody > tr.o_data_row:not(.o_selected_row):hover > td
+//    Or Bootstrap 5.3 ne peint ni le survol ni le zebrage avec un fond : il
+//    empile une OMBRE INTERNE par-dessus, sur chaque cellule —
+//        .table > :not(caption) > * > * {
+//            background-color: var(--table-bg);
+//            box-shadow: inset 0 0 0 9999px
+//                var(--table-bg-state, var(--table-bg-type, var(--table-accent-bg)));
+//        }
+//    et .table-hover > tbody > tr:hover > * pose --table-bg-state.
+//    La table de liste porte bien table-hover (list_renderer.xml:14), et rien
+//    ne remet --table-hover-bg a transparent pour elle : la seule declaration
+//    de ce genre dans tout le bundle vise
+//    .o_mail_activity_schedule_wizard. Le defaut Bootstrap,
+//    rgba(var(--emphasis-color-rgb), 0.055), etait donc peint PAR-DESSUS notre
+//    background-color depuis le debut. Le survol gris visible a l'ecran etait
+//    celui de Bootstrap, jamais le notre.
+//
+//    On passe donc par le meme canal que lui. Consequence directe : le survol
+//    l'emporte TOUJOURS sur le zebrage, parce que --table-bg-state est resolu
+//    AVANT --table-bg-type dans le var() ci-dessus. C'est cette precedence, et
+//    non une question de specificite, qui garantit un survol visible aussi bien
+//    sur une ligne zebree que sur une ligne nue.
+//
+//    L'interpolation #{} est obligatoire : Sass traite la valeur d'une
+//    propriete personnalisee comme du texte brut et n'evaluerait pas rgba().
+//
+//    0.10 et non 0.05 : a 0.05 le survol donne #F3F8FC, contre #F7FBFE pour une
+//    ligne zebree — deux a quatre points par canal, invisible. A 0.10 il donne
+//    #E7F1F9, franc sur les deux fonds.
+// ---------------------------------------------------------------------------
+.o_list_view .o_list_table {
+    --table-hover-bg: #{rgba($cj-blue, 0.10)};
+
+    // Reprend le :not(.o_selected_row) de la version precedente : la ligne en
+    // cours d'edition ne doit pas se teinter au survol, sinon on ne la
+    // distingue plus. Le canal etant desormais la variable, on la neutralise
+    // sur cette ligne au lieu d'exclure le selecteur.
+    > tbody > tr.o_selected_row {
+        --table-hover-bg: transparent;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2 bis. Zebrage — liste Contacts UNIQUEMENT.
+//
+//    Meme ancre que les regles 6 et 7 : th[data-name="demo_requested_label"],
+//    absent d'odoo/addons et present dans une seule arche du module.
+//
+//    Aucune regle nth-child ecrite a la main, et ce n'est pas une preference :
+//    une telle regle au perimetre naturel pese (0,5,3), exactement comme la
+//    regle 2 d'origine, et placee plus bas dans le fichier elle l'aurait
+//    emporte sur le survol. La variable evite le probleme par construction.
+//
+//    Le zebrage vient de .table-striped, que le moteur pose deja sur toute
+//    liste NON GROUPEE (list_renderer.xml:14). Il etait donc actif depuis
+//    toujours, mais invisible : --table-striped-bg vaut par defaut
+//    rgba(var(--emphasis-color-rgb), 0.01), soit 1 %.
+//
+//    Bootstrap zebre nth-of-type(EVEN) — les lignes 2, 4, 6. Regrouper la liste
+//    retire table-striped, donc le zebrage disparait ; c'est le comportement du
+//    coeur, laisse tel quel.
+//
+//    AUCUNE BORDURE DE LIGNE n'est ajoutee : le zebrage remplace le separateur.
+// ---------------------------------------------------------------------------
+.o_list_view:has(th[data-name="demo_requested_label"]) .o_list_table {
+    --table-striped-bg: #{$cj-row-alt};
+}
+
+// ---------------------------------------------------------------------------
+// 3. Barre de recherche : arrondie, bordure $cj-border.
+//
+//    .o_cp_searchview est un input-group Bootstrap qui contient .o_searchview
+//    (form-control, avec border-end-0) et le bouton deroulant qui le suit
+//    (search_bar.xml:89-102). Poser la bordure sur le GROUPE et la retirer des
+//    enfants donne un seul contour continu, au lieu de deux bordures qui se
+//    rejoignent mal a cause du border-end-0.
+//
+//    Pas d'overflow: hidden ici : la liste d'autocompletion est un enfant du
+//    groupe et serait rognee.
+// ---------------------------------------------------------------------------
+.o_cp_searchview {
+    border: 1px solid $cj-border;
+    border-radius: 1.25rem;
+    background-color: #FFFFFF;
+
+    .o_searchview {
+        border: 0;
+        background-color: transparent;
+        border-radius: 1.25rem 0 0 1.25rem;
+    }
+
+    .o_searchview_input {
+        background-color: transparent;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Boutons primaires : « Nouveau » et « Importer Excel ».
+//
+//    Scope volontairement limite au panneau de controle et a la vue liste,
+//    c'est-a-dire aux deux boutons demandes. Les .btn-primary des dialogues et
+//    des formulaires gardent la couleur d'Odoo. Elargir a .btn-primary tout
+//    court repeindrait tout le backend — a demander explicitement.
+// ---------------------------------------------------------------------------
+.o_control_panel .btn-primary,
+.o_list_view .btn-primary {
+    background-color: $cj-blue;
+    border-color: $cj-blue;
+
+    &:hover,
+    &:focus,
+    &:active {
+        background-color: $cj-blue-dark;
+        border-color: $cj-blue-dark;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Pastilles de statut — prospect_status UNIQUEMENT.
+//
+//    La cellule RESTE EDITABLE, et ce n'est pas une esperance : getCellClass
+//    n'ajoute les classes de decoration que sous
+//    if (this.canUseFormatter(column, record)) (list_renderer.js:992), et
+//    canUseFormatter (:501-511) renvoie false des que
+//    record.isInEdition && (multiEdit || isInlineEditable(record)). Cette liste
+//    est editable="bottom" ET multi_edit="1" : a l'entree en edition, la classe
+//    text-* DISPARAIT du <td> et plus aucune regle ci-dessous ne s'applique.
+//
+//    C'est pourquoi AUCUNE regle ne porte sur [name="prospect_status"] seul :
+//    tout est conditionne a une classe de decoration, donc le mode edition est
+//    intact par construction. Ne pas ajouter de regle non conditionnee ici.
+//
+//    !important sur color : Bootstrap genere .text-warning avec !important
+//    ($enable-important-utilities: true, _variables.scss:385). Aucune
+//    specificite ne bat un !important — c'est le seul cas ou il est legitime.
+//    Il ne porte que sur color.
+// ---------------------------------------------------------------------------
+.o_list_view td.o_data_cell[name="prospect_status"] {
+
+    // Forme commune. background-clip: content-box fait peindre le fond sur la
+    // seule boite de contenu : la pastille se serre autour du texte au lieu de
+    // remplir toute la hauteur de la cellule.
+    &.text-warning,
+    &.text-success,
+    &.text-danger {
+        background-clip: content-box;
+        border-radius: 999px;
+        padding: 0.3rem 0.55rem;
+        text-align: center;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    // « A qualifier » — ambre dans la vue, BLEU dans la maquette.
+    &.text-warning {
+        background-color: $cj-pill-pending-bg;
+        color: $cj-pill-pending-text !important;
+    }
+
+    // « Interesse » — vert des deux cotes. decoration-bf pose fw-bold, que
+    // Bootstrap ecrit lui aussi en !important : le gras est donc conserve sans
+    // rien faire ici, et le font-weight: 500 ci-dessus ne le remplace pas.
+    &.text-success {
+        background-color: $cj-pill-interested-bg;
+        color: $cj-pill-interested-text !important;
+    }
+
+    // « Non interesse » — rouge dans la vue, GRIS dans la maquette.
+    &.text-danger {
+        background-color: $cj-pill-not-interested-bg;
+        color: $cj-pill-not-interested-text !important;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6. DENSITE — listes Prospects ET Contacts, elles seules.
+//
+//    PORTEE, et c'est la difference avec les regles 1 a 4. Celles-ci sont
+//    globales faute de marqueur d'app ; celle-ci ne peut pas se le permettre,
+//    car comprimer les lignes de tous les modules installes se verrait partout.
+//
+//    DEUX ancres, une par liste, chacune choisie parce qu'elle nomme un champ
+//    qui n'existe QUE dans ce module :
+//      - prospect_status        → res.partner, liste Prospects
+//      - demo_requested_label   → commercial.deal, liste Contacts
+//
+//    demo_requested_label a ete prefere a equipment_count, qui semblait tout
+//    aussi specifique : le module maintenance du coeur porte lui aussi un champ
+//    equipment_count, et notre res.partner en a un. demo_requested_label, lui,
+//    n'a AUCUNE occurrence dans odoo/addons (verifie par grep sur tout le
+//    dossier) et n'apparait que dans une seule arche du module
+//    (commercial_deal_views.xml:453). Il n'y est pas optional, donc la colonne
+//    est toujours rendue.
+//
+//    Les deux ancres portent sur le meme selecteur pour que les valeurs ne
+//    puissent pas diverger entre les deux ecrans. Ne pas dupliquer ce bloc pour
+//    une troisieme liste : ajouter une ancre a la liste ci-dessous.
+//
+//    L'ancre est le TH, pas un TD, et ce n'est pas un detail :
+//    list_renderer.xml:21-22 pose data-name sur l'en-tete de colonne, qui
+//    existe meme quand la liste ne ramene AUCUNE ligne. Ancrer sur un
+//    td.o_data_cell aurait rendu l'en-tete a sa taille d'origine sur une liste
+//    vide ou en cours de chargement.
+//
+//    LA PASTILLE D'ETAT DE LA LISTE CONTACTS N'A BESOIN D'AUCUNE REGLE. state y
+//    porte widget="badge", donc BadgeField rend <span class="badge rounded-pill">
+//    (badge_field.xml). Or Bootstrap dimensionne le badge entierement en em :
+//    font-size .75em (_variables.scss:1489), padding .25em / .82em
+//    (bootstrap_overridden.scss:302-303). Il suit donc la taille de la cellule
+//    tout seul — 9 px de texte pour 12 px de cellule — et tient dans la ligne
+//    de 25 px sans la faire grandir. Les couleurs de decoration ne sont pas
+//    touchees : elles portent le sens du cycle de vente.
+//
+//    :has() est deja employe par le coeur dans ce build (view.scss:55,
+//    list_renderer.scss:187, char_field.scss:9) : ce n'est pas un pari sur le
+//    navigateur.
+//
+//    Les valeurs sont en px et non en rem, a dessein : la cible est exprimee en
+//    pixels et $o-root-font-size vaut 1rem (primary_variables.scss:16), donc le
+//    rem depend de la taille de police du navigateur, que ce module ne
+//    maitrise pas. Pour une hauteur de ligne visee, le px est la seule unite
+//    qui tienne parole.
+//
+//    Hauteurs obtenues : en-tete 11 px x 1.5 + 2 x 4 px = ~25 px ; ligne
+//    12 px x 1.5 + 2 x 3 px + 1 px de bordure = ~25 px, contre ~40 px avant.
+// ---------------------------------------------------------------------------
+.o_list_view:has(th[data-name="prospect_status"]) .o_list_table,
+.o_list_view:has(th[data-name="demo_requested_label"]) .o_list_table {
+
+    // 12 px = $o-font-size-base-smaller (primary_variables.scss:20), le plus
+    // petit palier DOCUMENTE du systeme, et non une valeur inventee. La
+    // maquette est a ~11 px ; 11 px n'a pas ete retenu pour le corps de texte
+    // parce que les accents francais (Mecanique, Fes, Kenitra) et les points
+    // et tirets bas des adresses e-mail perdent leur definition a cette taille
+    // sur un ecran a densite standard. Voir le rapport.
+    font-size: 12px;
+
+    > thead > tr > th {
+        // L'en-tete tient 11 px : les libelles sont courts, en capitales, et
+        // deja espaces par letter-spacing (regle 1). Aucun accent bas de casse
+        // a y perdre.
+        font-size: 11px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+
+    > tbody > tr.o_data_row > td {
+        padding-top: 3px;
+        padding-bottom: 3px;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 7. Etiquettes d'interets — memes DEUX ancres que la regle 6.
+//
+//    Les deux listes affichent le meme champ de gammes : jaltest_interest_ids
+//    sur les prospects, et son reflet related sur les dossiers, sous le libelle
+//    « Besoin Jaltest » (commercial_deal_views.xml:457). Meme widget, meme
+//    rendu, donc meme regle.
+//
+//    Le compound .o_field_many2many_tags .badge est ce qui protege la pastille
+//    d'ETAT de la liste Contacts : elle est bien un .badge, mais rendue par
+//    BadgeField dans td[name="state"], donc HORS d'un conteneur
+//    many2many_tags. Elle n'est pas atteinte ici, et c'est voulu — voir la note
+//    en regle 6.
+//
+//    Les pastilles de many2many_tags sont des .badge Bootstrap
+//    (many2many_tags_field.scss) : padding .35em/.65em et font-size .75em
+//    heritee, ce qui les rend hautes et pousse la ligne au double des qu'un
+//    prospect en porte plusieurs.
+//
+//    Les trois proprietes demandees, et rien de plus. flex-wrap reste a wrap :
+//    le conteneur est en row wrap chez le coeur, et le passer a nowrap ferait
+//    deborder la cellule au lieu de la faire grandir — un depassement invisible
+//    est pire qu'un retour a la ligne. Qu'une ligne de cinq etiquettes tienne
+//    sur un seul rang depend donc aussi de la largeur de la colonne, qui n'est
+//    pas touchee ici.
+// ---------------------------------------------------------------------------
+.o_list_view:has(th[data-name="prospect_status"]) .o_field_many2many_tags .badge,
+.o_list_view:has(th[data-name="demo_requested_label"]) .o_field_many2many_tags .badge {
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+}
+
+// ---------------------------------------------------------------------------
+// 8. Le lien SMS de la colonne Telephone.
+//
+//    DIAGNOSTIC — la colonne n'est pas etroite par accident, elle est au
+//    PLANCHER du framework. getWidthSpecs (column_width_hook.js) cherche une
+//    largeur dans cet ordre : attribut width= de l'arche, puis
+//    field.listViewWidth, puis FIELD_WIDTHS[widget || type]. Or FIELD_WIDTHS
+//    n'a AUCUNE entree "phone", et phone_field.js ne declare pas de
+//    listViewWidth — verifie sur les deux fichiers. La colonne retombe donc sur
+//    DEFAULT_MIN_WIDTH = 80 px, et la passe de retrecissement l'y ramene des
+//    que le total depasse la largeur disponible.
+//
+//    Dans ces 80 px, le bouton SMS du module sms consomme largement : son
+//    gabarit est <a class="ms-3 …"><i class="fa fa-mobile"/><small class="fw-bold
+//    ms-1">SMS</small></a> (sms_button.xml), soit 1rem de marge gauche imposee
+//    par ms-3, plus l'icone, plus le libelle. C'est ce libelle que l'on voit
+//    coupe en « SM ».
+//
+//    Ce que cette regle fait : rendre au numero l'espace pris par le lien —
+//    marge ramenee de 16 a 4 px et libelle masque, l'icone telephone restant
+//    l'affordance. Le lien garde son attribut title (t-att-title dans le
+//    gabarit), donc son nom accessible ne depend pas du texte masque.
+//
+//    !important sur la marge : ms-3 est un utilitaire Bootstrap, genere en
+//    !important. Aucune specificite ne le bat autrement.
+//
+//    CE QUE CELA NE FAIT PAS. Environ 34 px sont rendus, ce qui suffit a ce que
+//    le lien ne soit plus l'element rogne. Le numero lui-meme
+//    (« +212 661 78 20 45 ») demande a peu pres 110 px a 12 px de corps : sous
+//    forte pression de colonnes, 80 px resteront insuffisants. Seul un
+//    width="140px" sur le champ dans l'arche pose un vrai plancher, puisque
+//    getWidthSpecs en fait a la fois le minWidth ET le maxWidth. Non fait :
+//    l'arche n'est pas dans le perimetre de cette etape.
+// ---------------------------------------------------------------------------
+.o_list_view:has(th[data-name="prospect_status"]) .o_field_phone_sms {
+    margin-left: 4px !important;
+
+    small {
+        display: none;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 9. Colonne Commercial : la pastille seule, sans le nom.
+//
+//    STRUCTURE — le nom n'est PAS un noeud de texte nu, contrairement a ce que
+//    la pastille de statut aurait pu laisser craindre. mail.Many2OneAvatarUserField
+//    rend deux enfants dans un conteneur flex :
+//
+//        <div class="d-flex align-items-center gap-1">
+//          <div class="o-mail-Avatar o_avatar … o_m2o_avatar"><img …></div>
+//          <div class="o_many2one w-100">  ← le nom, dans son propre element
+//            <span class="text-truncate …">Administrator</span>
+//          </div>
+//        </div>
+//
+//    Le nom vit donc dans le composant Many2One (many2one.xml), a l'interieur
+//    d'un <span> ou d'un <a class="o_form_uri"> selon canOpen. Cibler
+//    .o_many2one prend les deux formes d'un coup, plus le bloc
+//    .o_field_many2one_extra eventuel.
+//
+//    POURQUOI CLIP ET NON display: none — c'est le point important.
+//    L'<img> de mail.Avatar ne porte NI alt, NI aria-label, NI title (verifie
+//    dans avatar.xml). Masquer le nom en display: none laisserait donc une
+//    cellule VIDE pour un lecteur d'ecran : plus rien n'identifierait le
+//    commercial de la ligne. Le motif visually-hidden de Bootstrap retire
+//    l'element du rendu ET du flux tout en le laissant dans l'arbre
+//    d'accessibilite. Ne pas « simplifier » en display: none.
+//
+//    width: 1px porte !important parce que le composant recoit cssClass="w-100",
+//    soit width: 100% !important. position: absolute sort du flux, donc la
+//    pastille reste seule a occuper la cellule.
+//
+//    L'ancre est le nom du champ plutot que la classe de widget : elle ne
+//    depend pas du nom d'enregistrement du widget, et elle ne vise que cette
+//    colonne.
+//
+//    CE QUE CELA NE FAIT PAS — la colonne ne retrecit pas. Son plancher est
+//    de 110 px, pose en JS : many2one_avatar_user_field.js:61 declare
+//    listViewWidth: [110], que getWidthSpecs lit comme minWidth sans maxWidth,
+//    et forceColumnWidths reecrit la largeur en style inline a chaque rendu.
+//    La pastille fait environ 21 px de cote ($o-avatar-size vaut 1.7145em,
+//    avatar.variables.scss:1, soit ~21 px a 12 px de corps, carree par
+//    aspect-ratio: 1). Descendre la colonne a cette taille demande
+//    width="48px" sur le champ dans l'arche — getWidthSpecs lit column.attrs.width
+//    AVANT listViewWidth et en fait a la fois le minimum et le maximum. Hors
+//    perimetre ici.
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 10. Pastilles d'etat de la liste Contacts.
+//
+//     Autre mecanique que les pastilles de prospect_status. Ici state porte
+//     widget="badge", donc BadgeField rend <span class="badge rounded-pill">
+//     et y ajoute une classe calculee : badgeClass renvoie
+//     `text-bg-${decorationName}` (badge_field.js), soit text-bg-info,
+//     text-bg-warning, text-bg-success ou text-bg-danger selon les
+//     decoration-* de l'arche. Ce sont les aplats satures de Bootstrap.
+//
+//     !important OBLIGATOIRE sur les deux proprietes : Bootstrap genere
+//     .text-bg-* avec color ET background-color en !important
+//     ($enable-important-utilities). La specificite seule ne suffirait pas.
+//
+//     Portee : la cellule state de la SEULE liste Contacts. Le compound
+//     td.o_data_cell[name="state"] est ce qui empeche d'atteindre les badges
+//     du reste du backend — Odoo en emploie partout, y compris dans les
+//     dialogues et les vues de reglages.
+//
+//     Les couleurs conservent le sens porte par les decoration-* de l'arche :
+//     info = en cours d'entree, warning = en negociation, success = engage ou
+//     clos, danger = annule. Deux d'entre elles coincident avec la palette des
+//     pastilles de prospect_status ; elles sont ecrites en clair et non
+//     reprises de $cj-pill-*, parce que les deux jeux decrivent des choses
+//     differentes — un statut de prospect et une etape de vente — et ne
+//     doivent pas se suivre l'un l'autre en cas de retouche.
+//
+//     text-bg-300, le repli de BadgeField quand aucune decoration ne matche,
+//     n'est pas traite : les quatre decoration-* de l'arche couvrent les huit
+//     valeurs de la Selection, ce repli est donc inatteignable ici.
+// ---------------------------------------------------------------------------
+.o_list_view:has(th[data-name="demo_requested_label"]) td.o_data_cell[name="state"] {
+
+    .badge {
+        font-weight: 500;
+    }
+
+    .text-bg-info {
+        background-color: #E1F0FB !important;
+        color: #0B6FC0 !important;
+    }
+
+    .text-bg-warning {
+        background-color: #FCF0D9 !important;
+        color: #B88017 !important;
+    }
+
+    .text-bg-success {
+        background-color: #E2F4E9 !important;
+        color: #1E8E4E !important;
+    }
+
+    // Famille rouge, meme construction que les trois autres : fond tres pale,
+    // texte soutenu. Valeur choisie ici, elle n'est pas relevee sur la maquette.
+    .text-bg-danger {
+        background-color: #FBE9EB !important;
+        color: #B02A37 !important;
+    }
+}
+
+.o_list_view:has(th[data-name="prospect_status"]) td.o_data_cell[name="commercial_user_id"] .o_many2one {
+    position: absolute;
+    width: 1px !important;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

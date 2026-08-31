@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_commercial_quotation_form" model="ir.ui.view">
+        <field name="name">commercial.quotation.form</field>
+        <field name="model">commercial.quotation</field>
+        <field name="arch" type="xml">
+            <form string="Devis">
+                <header>
+                    <button name="action_create_revision" string="Créer une révision" type="object" invisible="state in ('draft')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,sent,accepted"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" class="oe_inline"/> - V<field name="revision_number" class="oe_inline"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="1"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="date_quotation"/>
+                            <field name="validity_date"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Lignes de devis" name="order_lines">
+                            <field name="line_ids" widget="section_and_note_one2many" mode="list,kanban">
+                                <form>
+                                    <group>
+                                        <group>
+                                            <field name="product_id"/>
+                                            <field name="name"/>
+                                            <field name="quantity"/>
+                                        </group>
+                                        <group>
+                                            <field name="price_unit"/>
+                                            <field name="discount"/>
+                                            <field name="tax_percent"/>
+                                        </group>
+                                    </group>
+                                </form>
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="product_id"/>
+                                    <field name="name" string="Description"/>
+                                    <field name="quantity"/>
+                                    <field name="price_unit" widget="monetary"/>
+                                    <field name="discount" string="Remise(%)"/>
+                                    <field name="tax_percent" string="TVA(%)" optional="show"/>
+                                    <field name="price_subtotal" widget="monetary"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                </list>
+                            </field>
+                            
+                            <group name="note_group" col="6" class="mt-2 mt-md-0">
+                                <group colspan="4">
+                                    <field name="note" nolabel="1" placeholder="Conditions générales, notes..."/>
+                                </group>
+                                <group class="oe_subtotal_footer oe_right" colspan="2" name="sale_total">
+                                    <field name="amount_untaxed" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                    <field name="amount_tax" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                    <div class="oe_subtotal_footer_separator oe_inline o_td_label">
+                                        <label for="amount_total"/>
+                                    </div>
+                                    <field name="amount_total" nolabel="1" class="oe_subtotal_footer_separator" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                </group>
+                                <div class="clearfix"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_commercial_quotation_all" model="ir.actions.act_window">
+        <field name="name">Tous les devis</field>
+        <field name="res_model">commercial.quotation</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun devis trouvé</p>
+        </field>
+    </record>
+
+</odoo>

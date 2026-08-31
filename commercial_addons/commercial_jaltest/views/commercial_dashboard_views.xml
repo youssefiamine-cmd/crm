@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="view_commercial_dashboard_form" model="ir.ui.view">
+            <field name="name">commercial.dashboard.form</field>
+            <field name="model">commercial.dashboard</field>
+            <field name="arch" type="xml">
+                <form string="Tableau de bord" create="false" edit="false" delete="false">
+                    <sheet>
+                        <div class="oe_title">
+                            <h1>Tableaux de Bord Opérationnels</h1>
+                        </div>
+                        
+                        <group string="Tableau de bord Commercial" groups="commercial_jaltest.group_commercial_sales,commercial_jaltest.group_commercial_admin">
+                            <div class="oe_button_box" name="sales_button_box" style="width: 100%;">
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_quotation_all)d" icon="fa-file-text-o" context="{'search_default_state': 'sent'}">
+                                    <field string="Devis en attente" name="pending_quotes_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_deal_list)d" icon="fa-check-circle" context="{'search_default_state': 'signed'}">
+                                    <field string="Activations en attente" name="pending_activations_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_deal_list)d" icon="fa-money" context="{'search_default_state': 'signed', 'search_default_invoice_pdf': False}">
+                                    <field string="Commandes à facturer" name="pending_invoices_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_jaltest_licence_all)d" icon="fa-refresh">
+                                    <field string="Renouvellements (30j)" name="upcoming_renewals_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_jaltest_licence_all)d" icon="fa-exclamation-triangle" context="{'search_default_is_expired': 1}">
+                                    <field string="Renouvellements en retard" name="overdue_renewals_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_demo)d" icon="fa-calendar">
+                                    <field string="Démos à venir" name="upcoming_demos_count" widget="statinfo"/>
+                                </button>
+                            </div>
+                        </group>
+                        
+                        <group string="Tableau de bord SAV" groups="commercial_jaltest.group_commercial_aftersales,commercial_jaltest.group_commercial_admin">
+                            <div class="oe_button_box" name="sav_button_box" style="width: 100%;">
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_support_case)d" icon="fa-inbox" context="{'search_default_status': 'new'}">
+                                    <field string="Nouveaux cas" name="new_cases_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_support_case)d" icon="fa-user" context="{'search_default_my_cases': 1}">
+                                    <field string="Mes cas en cours" name="my_cases_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_support_case)d" icon="fa-exclamation-circle" context="{'search_default_is_overdue': 1}">
+                                    <field string="Cas en retard" name="overdue_cases_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_support_case)d" icon="fa-calendar-check-o" context="{'search_default_today': 1}">
+                                    <field string="Action requise ajd." name="today_cases_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_support_case)d" icon="fa-cogs" context="{'search_default_status': 'waiting_jaltest'}">
+                                    <field string="En attente Jaltest" name="waiting_jaltest_count" widget="statinfo"/>
+                                </button>
+                                <button class="oe_stat_button" type="action" name="%(commercial_jaltest.action_commercial_support_case)d" icon="fa-laptop" context="{'search_default_pending_kb': 1}">
+                                    <field string="Config KB en attente" name="pending_kb_count" widget="statinfo"/>
+                                </button>
+                            </div>
+                        </group>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+
+        <record id="action_commercial_dashboard" model="ir.actions.act_window">
+            <field name="name">Tableau de bord</field>
+            <field name="res_model">commercial.dashboard</field>
+            <field name="view_mode">form</field>
+            <field name="target">current</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Partenaires
+         ================================================================ -->
+    <record id="partner_demo_transports_martin" model="res.partner">
+        <field name="name">Transports Martin SAS</field>
+        <field name="is_company" eval="True"/>
+        <field name="street">14 route de Lyon</field>
+        <field name="city">Villefranche-sur-Saône</field>
+        <field name="zip">69400</field>
+        <field name="phone">+33 4 74 62 11 08</field>
+        <field name="email">contact@transports-martin.example.com</field>
+        <field name="commercial_stage">prospect</field>
+        <field name="prospect_status">interested</field>
+        <field name="prospect_date" eval="(DateTime.today() + relativedelta(days=-12)).strftime('%Y-%m-%d')"/>
+        <field name="social_source">salon</field>
+        <field name="jaltest_interest_ids"
+               eval="[(6, 0, [ref('interest_cv'), ref('interest_ohw')])]"/>
+        <field name="jaltest_needs">Licence CV, câbles OBD 16 broches + adaptateur Renault, interface Jaltest Link 2.0.
+Secteur : poids lourd - transport régional. Parc : 38 véhicules.</field>
+        <field name="demo_requested" eval="True"/>
+    </record>
+
+    <record id="partner_demo_agri_dubois" model="res.partner">
+        <field name="name">Agri Services Dubois</field>
+        <field name="is_company" eval="True"/>
+        <field name="street">Route de Chartres</field>
+        <field name="city">Pithiviers</field>
+        <field name="zip">45300</field>
+        <field name="phone">+33 2 38 30 44 71</field>
+        <field name="email">accueil@agri-dubois.example.com</field>
+        <field name="commercial_stage">contact</field>
+        <field name="prospect_status">interested</field>
+        <field name="prospect_date" eval="(DateTime.today() + relativedelta(days=-30)).strftime('%Y-%m-%d')"/>
+        <field name="social_source">linkedin</field>
+        <field name="jaltest_interest_ids"
+               eval="[(6, 0, [ref('interest_agv')])]"/>
+        <field name="jaltest_needs">Licence AGV et une journée de formation.
+Secteur : machinisme agricole. Parc : 12 véhicules.</field>
+        <field name="demo_requested" eval="True"/>
+    </record>
+
+    <record id="partner_demo_garage_leroy" model="res.partner">
+        <field name="name">Garage Leroy &amp; Fils</field>
+        <field name="is_company" eval="True"/>
+        <field name="street">27 avenue de la République</field>
+        <field name="city">Amiens</field>
+        <field name="zip">80000</field>
+        <field name="phone">+33 3 22 91 55 40</field>
+        <field name="email">atelier@garage-leroy.example.com</field>
+        <field name="commercial_stage">client</field>
+        <field name="prospect_status">not_interested</field>
+        <field name="prospect_date" eval="(DateTime.today() + relativedelta(days=-60)).strftime('%Y-%m-%d')"/>
+        <field name="social_source">telephone</field>
+        <field name="jaltest_needs">Mise à jour de la licence et jeu de câbles complet.
+Secteur : atelier multimarque. Parc : 4 véhicules.</field>
+    </record>
+
+    <!-- Contact secondaire rattaché au premier partenaire -->
+    <record id="partner_demo_contact_martin" model="res.partner">
+        <field name="name">Julien Martin</field>
+        <field name="parent_id" ref="partner_demo_transports_martin"/>
+        <field name="type">contact</field>
+        <field name="function">Responsable atelier</field>
+        <field name="phone">+33 6 12 45 78 90</field>
+        <field name="email">j.martin@transports-martin.example.com</field>
+    </record>
+
+    <!-- Même id que ci-dessus : on complète l'enregistrement existant.
+         Un nouvel id créerait un partenaire en double. Il faut un second bloc
+         car secondary_contact_id référence un contact défini après la société
+         (qui elle-même est le parent_id de ce contact). -->
+    <record id="partner_demo_transports_martin" model="res.partner">
+        <field name="secondary_contact_id" ref="partner_demo_contact_martin"/>
+        <field name="secondary_contact_function">Responsable atelier</field>
+        <field name="secondary_contact_phone">+33 6 12 45 78 90</field>
+        <field name="secondary_contact_email">j.martin@transports-martin.example.com</field>
+    </record>
+
+    <!-- ================================================================
+         Dossiers commerciaux
+         ================================================================ -->
+    <record id="deal_demo_martin" model="commercial.deal">
+        <field name="partner_id" ref="partner_demo_transports_martin"/>
+        <field name="contact_id" ref="partner_demo_contact_martin"/>
+        <field name="secondary_contact_id" ref="partner_demo_contact_martin"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="state">contact</field>
+    </record>
+
+    <record id="deal_demo_dubois" model="commercial.deal">
+        <field name="partner_id" ref="partner_demo_agri_dubois"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="state">demo</field>
+    </record>
+
+    <!-- ================================================================
+         Démonstrations
+         Dates relatives pour rester pertinentes quelle que soit la date
+         d'installation du module.
+         ================================================================ -->
+    <record id="demo_demo_martin" model="commercial.demo">
+        <field name="partner_id" ref="partner_demo_transports_martin"/>
+        <field name="contact_id" ref="partner_demo_contact_martin"/>
+        <field name="deal_id" ref="deal_demo_martin"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_start"
+               eval="(DateTime.today() + relativedelta(days=4, hour=9, minute=0, second=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="duration">3.0</field>
+        <field name="location">14 route de Lyon, 69400 Villefranche-sur-Saône</field>
+        <field name="state">draft</field>
+        <field name="notes" type="html">
+            <p>Démonstration sur site avec le responsable atelier. Prévoir l'interface Link 2.0 et le jeu de câbles.</p>
+        </field>
+    </record>
+
+    <record id="demo_demo_dubois" model="commercial.demo">
+        <field name="partner_id" ref="partner_demo_agri_dubois"/>
+        <field name="deal_id" ref="deal_demo_dubois"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_start"
+               eval="(DateTime.today() + relativedelta(days=-6, hour=14, minute=0, second=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="duration">2.0</field>
+        <field name="location">Route de Chartres, 45300 Pithiviers</field>
+        <field name="state">done</field>
+        <field name="result">interested</field>
+        <field name="notes" type="html">
+            <p>Client intéressé par la gamme AGV et par une journée de formation. Devis à envoyer.</p>
+        </field>
+    </record>
+
+</odoo>

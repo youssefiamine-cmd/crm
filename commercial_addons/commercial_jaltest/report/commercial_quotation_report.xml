@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Action pour générer le PDF du devis -->
+    <record id="action_report_commercial_quotation" model="ir.actions.report">
+        <field name="name">Devis Commercial</field>
+        <field name="model">commercial.quotation</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">commercial_jaltest.report_commercial_quotation</field>
+        <field name="report_file">commercial_jaltest.report_commercial_quotation</field>
+        <field name="print_report_name">'Devis - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="model_commercial_quotation"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <!-- Vue QWeb (Le document PDF) -->
+    <template id="report_commercial_quotation_document">
+        <t t-call="web.basic_layout">
+            <div class="page" style="font-family: Arial, sans-serif; font-size: 13px;">
+                
+                <!-- En-tête -->
+                <div class="row">
+                    <div class="col-6">
+                        <h1 style="font-size: 48px; font-weight: bold; margin-bottom: 20px;">DEVIS</h1>
+                        <div>A l'attention de <span t-field="doc.partner_id.name"/></div>
+                        <div style="font-weight: bold; font-size: 16px;"><span t-field="doc.partner_id.parent_id.name" t-if="doc.partner_id.parent_id"/></div>
+                    </div>
+                    <div class="col-6">
+                        <table class="table table-sm table-bordered" style="font-size: 11px;">
+                            <tr>
+                                <td><strong>I.C.E.</strong></td>
+                                <td><span t-field="res_company.company_registry"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>I.F.</strong></td>
+                                <td><span t-field="res_company.vat"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>R.C.</strong></td>
+                                <td><span t-field="res_company.company_registry"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Téléphone</strong></td>
+                                <td><span t-field="res_company.phone"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Adresse</strong></td>
+                                <td>
+                                    <span t-field="res_company.street"/><br/>
+                                    <span t-field="res_company.city"/> - <span t-field="res_company.country_id.name"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Ligne d'infos -->
+                <table class="table table-sm table-bordered mt-4" style="font-size: 11px; text-align: center;">
+                    <thead style="background-color: #f2f2f2;">
+                        <tr>
+                            <th>Numéro</th>
+                            <th>Offre suivie par</th>
+                            <th>Date d'émission</th>
+                            <th>Date de validité</th>
+                            <th>Reference</th>
+                            <th>Version</th>
+                            <th>Page</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span t-field="doc.name"/></td>
+                            <td><span t-field="doc.deal_id.user_id.name"/></td>
+                            <td>Casablanca, le <span t-field="doc.date_quotation"/></td>
+                            <td><span t-field="doc.validity_date"/></td>
+                            <td><span t-field="doc.name"/></td>
+                            <td><span t-field="doc.revision_number"/></td>
+                            <td><span class="page"/>/<span class="topage"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Lignes de devis -->
+                <table class="table table-sm table-bordered mt-4" style="font-size: 11px;">
+                    <thead style="background-color: #f2f2f2;">
+                        <tr>
+                            <th style="width: 10%;">Code art.</th>
+                            <th style="width: 15%;">Image produit</th>
+                            <th style="width: 45%;">Désignation</th>
+                            <th style="width: 5%;">Qté.</th>
+                            <th style="width: 12.5%;">Prix Unitaire H.T.</th>
+                            <th style="width: 12.5%;">Montant H.T.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="doc.line_ids" t-as="line">
+                            <tr>
+                                <td><span t-field="line.product_id.default_code"/></td>
+                                <td style="text-align: center;">
+                                    <span t-if="line.product_id.image_128" t-field="line.product_id.image_128" t-options="{'widget': 'image', 'style': 'max-width: 100px; max-height: 100px;'}"/>
+                                </td>
+                                <td><span t-field="line.name"/></td>
+                                <td style="text-align: right;"><span t-field="line.quantity"/></td>
+                                <td style="text-align: right;">
+                                    <span t-field="line.price_unit" t-options='{"widget": "float", "precision": 2}'/>
+                                </td>
+                                <td style="text-align: right;">
+                                    <span t-field="line.price_subtotal" t-options='{"widget": "float", "precision": 2}'/>
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+
+                <!-- Totaux -->
+                <div class="row justify-content-end mt-4">
+                    <div class="col-5">
+                        <table class="table table-sm table-bordered" style="font-size: 11px;">
+                            <tr>
+                                <td style="background-color: #e9ecef; font-weight: bold; text-align: right;">TOTAL H.T.</td>
+                                <td style="text-align: right; font-weight: bold;"><span t-field="doc.amount_untaxed"/></td>
+                            </tr>
+                            <tr>
+                                <td style="background-color: #e9ecef; font-weight: bold; text-align: right;">T.V.A %</td>
+                                <td style="text-align: right; font-weight: bold;">20%</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color: #e9ecef; font-weight: bold; text-align: right;">TOTAL T.V.A</td>
+                                <td style="text-align: right; font-weight: bold;"><span t-field="doc.amount_tax"/></td>
+                            </tr>
+                            <tr>
+                                <td style="background-color: #e9ecef; font-weight: bold; text-align: right;">TOTAL T.T.C. MAD</td>
+                                <td style="text-align: right; font-weight: bold;"><span t-field="doc.amount_total"/></td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Pied de page -->
+                <div class="mt-4" style="font-size: 11px;">
+                    <p>Arrêté le présent devis, toutes taxes comprises (TTC), à la somme de : 
+                       <!-- Utilisation d'un utilitaire pour traduire en lettres si disponible, sinon texte générique en fallback pour l'exemple -->
+                       <span t-esc="doc.currency_id.amount_to_text(doc.amount_total)"/>.</p>
+                    <p>Prix indiqués sont valables 30 jours.</p>
+                    
+                    <table class="table table-sm table-bordered">
+                        <tr>
+                            <td colspan="2" style="font-weight: bold;">Termes et Conditions (Conditions Générales de Ventes en verso)</td>
+                        </tr>
+                        <tr>
+                            <td style="width: 50%;">Conditions de paiement : 30% à la commande.</td>
+                            <td style="width: 50%;">Délais de livraison : 15 Jours</td>
+                        </tr>
+                    </table>
+
+                    <p style="margin-top: 10px;">
+                        Nous vous remercions d'avoir contacté FERVE MAROC, OFFICIAL EXCLUSIF SALES &amp; SERVICE PARTNER OF JALTEST COJALI SPAIN, nous apprécions votre demande et espérons que cette offre répondra à vos besoins et nous restons à votre disposition pour toute information complémentaire. Nous vous invitions à nous adresser votre confirmation par Bon de commande à <strong>ferve@fervemaroc.com</strong>
+                    </p>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="report_commercial_quotation">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="commercial_jaltest.report_commercial_quotation_document" t-lang="doc.partner_id.lang"/>
+            </t>
+        </t>
+    </template>
+
+</odoo>

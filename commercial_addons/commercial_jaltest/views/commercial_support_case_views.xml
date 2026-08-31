@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="view_commercial_support_case_search" model="ir.ui.view">
+            <field name="name">commercial.support.case.search</field>
+            <field name="model">commercial.support.case</field>
+            <field name="arch" type="xml">
+                <search string="Recherche Support">
+                    <field name="name"/>
+                    <field name="partner_id"/>
+                    <field name="equipment_id"/>
+                    <field name="user_id"/>
+                    <field name="reported_anomaly"/>
+                    
+                    <filter string="Mes cas" name="my_cases" domain="[('user_id', '=', uid)]"/>
+                    <filter string="En retard" name="is_overdue" domain="[('is_overdue', '=', True)]"/>
+                    <filter string="Action aujourd'hui" name="today" domain="[('next_action_date', '&lt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                    <filter string="Config KB" name="pending_kb" domain="[('reported_anomaly', 'ilike', 'KB Diagnostics requise'), ('status', 'not in', ['resolved', 'closed'])]"/>
+                    
+                    <group>
+                        <filter string="Client" name="group_partner" domain="[]" context="{'group_by':'partner_id'}"/>
+                        <filter string="Statut" name="group_status" domain="[]" context="{'group_by':'status'}"/>
+                        <filter string="Utilisateur" name="group_technician" domain="[]" context="{'group_by':'user_id'}"/>
+                    </group>
+                </search>
+            </field>
+        </record>
+
+        <record id="view_commercial_support_case_tree" model="ir.ui.view">
+            <field name="name">commercial.support.case.tree</field>
+            <field name="model">commercial.support.case</field>
+            <field name="arch" type="xml">
+                <list string="Cas de Support" decoration-danger="is_overdue==True" decoration-success="status=='resolved'" decoration-muted="status=='closed'">
+                    <field name="name"/>
+                    <field name="partner_id"/>
+                    <field name="equipment_id"/>
+                    <field name="status" widget="badge" decoration-info="status=='new'" decoration-warning="status=='waiting_client'" decoration-danger="status=='escalated'"/>
+                    <field name="priority" widget="priority"/>
+                    <field name="user_id"/>
+                    <field name="next_action_date"/>
+                    <field name="is_overdue" invisible="1"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="view_commercial_support_case_form" model="ir.ui.view">
+            <field name="name">commercial.support.case.form</field>
+            <field name="model">commercial.support.case</field>
+            <field name="arch" type="xml">
+                <form string="Cas de Support">
+                    <header>
+                        <field name="status" widget="statusbar" statusbar_visible="new,assigned,in_progress,resolved,closed" options="{'clickable': True}"/>
+                    </header>
+                    <sheet>
+                        <div class="oe_title">
+                            <h1>
+                                <field name="name" readonly="1"/>
+                            </h1>
+                        </div>
+                        <group>
+                            <group>
+                                <field name="partner_id"/>
+                                <field name="equipment_id" domain="[('partner_id', '=', partner_id)]"/>
+                                <field name="priority" widget="priority"/>
+                            </group>
+                            <group>
+                                <field name="user_id"/>
+                                <field name="create_date"/>
+                                <field name="next_action_date"/>
+                                <field name="is_overdue" invisible="1"/>
+                            </group>
+                        </group>
+                        <notebook>
+                            <page string="Détails de l'anomalie">
+                                <group>
+                                    <field name="reported_anomaly"/>
+                                    <field name="remote_method"/>
+                                </group>
+                            </page>
+                            <page string="Interventions">
+                                <field name="intervention_ids">
+                                    <list editable="bottom">
+                                        <field name="date_intervention"/>
+                                        <field name="technician_id"/>
+                                        <field name="description"/>
+                                        <field name="time_spent" widget="float_time"/>
+                                    </list>
+                                </field>
+                            </page>
+                            <page string="Résolution">
+                                <group>
+                                    <field name="resolution" required="status in ['resolved', 'closed']"/>
+                                    <field name="escalation_details" invisible="status != 'escalated'"/>
+                                </group>
+                            </page>
+                        </notebook>
+                    </sheet>
+                    <div class="oe_chatter">
+                        <field name="message_follower_ids" widget="mail_followers"/>
+                        <field name="activity_ids" widget="mail_activity"/>
+                        <field name="message_ids" widget="mail_thread"/>
+                    </div>
+                </form>
+            </field>
+        </record>
+
+        <record id="action_commercial_support_case" model="ir.actions.act_window">
+            <field name="name">Support Client (SAV)</field>
+            <field name="res_model">commercial.support.case</field>
+            <field name="view_mode">list,form</field>
+            <field name="search_view_id" ref="view_commercial_support_case_search"/>
+            <field name="help" type="html">
+              <p class="o_view_nocontent_smiling_face">
+                Créer un nouveau cas de support
+              </p>
+            </field>
+        </record>
+    </data>
+</odoo>

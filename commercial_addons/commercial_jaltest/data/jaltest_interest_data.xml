@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Catalogue des gammes Jaltest.
+
+         Hors noupdate volontairement : renommer un libellé ici doit
+         atteindre les bases déjà installées. Le CODE, lui, ne doit jamais
+         changer — c'est la clé que l'import et les migrations comparent.
+         ================================================================ -->
+
+    <record id="interest_cv" model="jaltest.interest">
+        <field name="name">CV</field>
+        <field name="code">cv</field>
+        <field name="sequence">10</field>
+        <field name="color">1</field>
+    </record>
+
+    <record id="interest_agv" model="jaltest.interest">
+        <field name="name">AGV</field>
+        <field name="code">agv</field>
+        <field name="sequence">20</field>
+        <field name="color">2</field>
+    </record>
+
+    <record id="interest_ohw" model="jaltest.interest">
+        <field name="name">OHW</field>
+        <field name="code">ohw</field>
+        <field name="sequence">30</field>
+        <field name="color">3</field>
+    </record>
+
+    <record id="interest_mhe" model="jaltest.interest">
+        <field name="name">MHE</field>
+        <field name="code">mhe</field>
+        <field name="sequence">40</field>
+        <field name="color">4</field>
+    </record>
+
+    <record id="interest_marine" model="jaltest.interest">
+        <field name="name">MARINE</field>
+        <field name="code">marine</field>
+        <field name="sequence">50</field>
+        <field name="color">5</field>
+    </record>
+
+    <record id="interest_university" model="jaltest.interest">
+        <field name="name">UNIVERSITY</field>
+        <field name="code">university</field>
+        <field name="sequence">60</field>
+        <field name="color">6</field>
+    </record>
+
+</odoo>

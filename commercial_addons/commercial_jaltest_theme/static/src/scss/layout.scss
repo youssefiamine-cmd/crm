@@ -1,0 +1,932 @@
+// Part of the Commercial Jaltest project.
+//
+// Structure hors liste : barre superieure, barre laterale verticale, carte de
+// contenu, panneau de controle, et kanban Pipeline.
+//
+// CE FICHIER NE SUFFIT PAS A LUI SEUL. La colonne laterale n'existe que si
+// static/src/js/navbar_patch.js est charge : sans lui, adapt() mesure
+// .o_menu_sections, conclut que les cinq entrees debordent d'une colonne de
+// 230 px et les masque toutes. Voir l'en-tete de ce fichier JS.
+
+// ---------------------------------------------------------------------------
+// 1. Barre superieure : le bleu sombre du mockup a la place du violet de
+//    marque, bordure basse comprise.
+//
+//    On surcharge .o_main_navbar, et surtout PAS $o-brand-odoo. La variable de
+//    marque alimente bien $o-navbar-background (navbar.variables.scss:7), mais
+//    elle est lue ailleurs dans le coeur : la redefinir repeindrait des ecrans
+//    que ce module n'a pas inspectes, et la portee ne serait pas verifiable
+//    depuis ici.
+//
+//    background-color (longhand) contre background (shorthand, navbar.scss:13)
+//    : le raccourci du coeur pose la couleur parmi d'autres composantes, et une
+//    longhand posee PLUS TARD dans le bundle n'en remplace que la couleur. La
+//    specificite est la meme des deux cotes (0,1,0) — c'est l'ordre qui
+//    tranche, et ce module est charge apres web, dont il depend.
+//
+//    La bordure : le coeur pose 1px solid darken($o-brand-odoo, 10%)
+//    (navbar.variables.scss:8, applique navbar.scss:13), donc un violet fonce
+//    qui subsiste sous le bleu. Seule border-bottom-COLOR est reecrite —
+//    l'epaisseur et le style restent ceux du coeur. darken() plutot qu'un hex
+//    en dur : cette valeur est CALCULEE depuis $cj-blue-dark, elle n'a pas ete
+//    relevee sur le mockup, et variables.scss ne doit contenir que du mesure.
+// ---------------------------------------------------------------------------
+.o_main_navbar {
+    background-color: $cj-blue-dark;
+    border-bottom-color: darken($cj-blue-dark, 6%);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Fond des entrees de menu : transparent.
+//
+//    Le coeur (navbar.scss:153-155) leur fait repeindre leur PROPRE fond avec
+//    $o-navbar-background — elles n'heritent pas de leur conteneur. Tant que
+//    les entrees etaient dans la barre, ce fond etait mis a $cj-blue-dark pour
+//    qu'elles s'y fondent ; maintenant qu'elles vivent dans une colonne
+//    BLANCHE, la meme valeur en ferait des blocs bleus. transparent laisse
+//    passer le fond de la colonne, et suivra tout changement futur de celui-ci.
+//
+//    ROUTE : surcharge du selecteur, PAS --NavBar-entry-backgroundColor.
+//    La variable n'est LUE que dans .o_main_navbar (navbar.scss:155), mais elle
+//    est ECRITE dehors, par mail : discuss.dark.scss:3 la pose sur
+//    .o_web_client.o_mail_discuss pour reteinter ces memes entrees. C'est donc
+//    un canal partage, pas un reglage prive. Or une propriete personnalisee se
+//    resout depuis l'ANCETRE LE PLUS PROCHE qui la declare : l'ecrire ici, sur
+//    la barre, primerait sur celle de Discuss quelle que soit sa specificite —
+//    la specificite ne departage que des declarations portees par le MEME
+//    element.
+//
+//    Le FOND au survol reste celui du coeur (navbar.scss:159), rgba($o-black,
+//    .08). Sur le blanc de la colonne il donne un gris clair (#EBEBEB) :
+//    parfaitement lisible, simplement neutre la ou les listes utilisent un
+//    survol bleute. Laisse tel quel, a arbitrer separement.
+// ---------------------------------------------------------------------------
+.o_main_navbar .o_menu_sections .o_nav_entry,
+.o_main_navbar .o_menu_sections .dropdown-toggle {
+    background-color: transparent;
+}
+
+// ---------------------------------------------------------------------------
+// 3. La colonne laterale.
+//
+//    top: $o-navbar-height — la VARIABLE SCSS, pas var(--o-navbar-height).
+//    Les deux valent 46 px ici, mais print-variable emet la propriete
+//    personnalisee A L'INTERIEUR de la regle .o_main_navbar (navbar.scss:5) :
+//    elle n'existe donc que dans le sous-arbre de la barre. .o_menu_sections en
+//    fait partie et pourrait la lire, mais .o_action_manager (regle 5) est un
+//    FRERE et n'y a pas acces. Une seule source des deux cotes, c'est la
+//    variable SCSS.
+//
+//    46 px et non 47 : la barre porte height: var(--o-navbar-height)
+//    (navbar.scss:10) ET border-bottom: 1px (navbar.scss:13), or le reboot
+//    Bootstrap impose box-sizing: border-box — la bordure est DANS les 46 px.
+//    $o-navbar-padding-v vaut 0, rien ne s'y ajoute.
+//
+//    width: !important — obligatoire, et ce n'est pas de la superstition.
+//    L'element porte la classe utilitaire w-0 (navbar.xml), et Bootstrap genere
+//    les utilitaires en !important. w-0 existe bien dans ce build :
+//    utilities_custom.scss:105-110 redefinit l'utilitaire "width" avec
+//    values: $utilities-sizes, map qui contient 0 (:24). Sans !important, la
+//    largeur est ignoree et la colonne fait zero.
+//
+//    Les autres utilitaires de l'element ne genent pas : d-flex est ce qu'on
+//    veut, et flex-grow-1 / flex-shrink-1 deviennent INERTES des lors que
+//    l'element est en position: fixed — il n'est plus un flex item.
+//
+//    flex-direction: column suffit a empiler : DropdownGroup rend
+//    <t t-slot="default"/> (dropdown_group.js), donc SANS element enveloppant —
+//    les entrees sont bien des enfants directs. align-items vaut stretch par
+//    defaut et les entrees ont width: auto (navbar.variables.scss:37), elles
+//    occupent donc les 230 px sans qu'on l'ecrive.
+//
+//    overflow-y: auto — cinq menus tiennent aujourd'hui, mais les entrees font
+//    46 px de haut chacune (hauteur heritee de %-main-navbar-entry-base) : un
+//    ecran court ou un sixieme menu depasserait sans aucun moyen de defiler.
+//
+//    z-index: $zindex-fixed (1030, _variables.scss:1135). Voir la note de
+//    pile en tete de la regle 5.
+// ---------------------------------------------------------------------------
+.o_main_navbar .o_menu_sections {
+    position: fixed;
+    top: $o-navbar-height;
+    left: 0;
+    bottom: 0;
+    z-index: $zindex-fixed;
+    width: 230px !important;
+    flex-direction: column;
+    overflow-y: auto;
+    background-color: $cj-sidebar-bg;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Texte des entrees.
+//
+//    ATTENTION — les trois etats sont traites, et il le FAUT. Le coeur passe le
+//    texte en BLANC au survol : %-main-navbar-entry-base applique
+//    o-hover-text-color(...) (navbar.variables.scss:43-46), mixin dont le corps
+//    est `color: $default` + `&:hover, &:focus, &.focus { color: $hover }`
+//    (utils.scss:173-179), avec $o-white en couleur de survol. Sur une colonne
+//    blanche, survoler une entree ferait DISPARAITRE son libelle. Le meme piege
+//    revient sur un menu deroulant OUVERT (navbar.scss:173), qui repasse lui
+//    aussi la couleur en blanc.
+//
+//    Le texte ne change donc plus au survol : c'est le fond (gris clair, laisse
+//    au coeur) qui porte seul le retour visuel.
+//
+//    Les specificites, verifiees une par une :
+//      - base .o_nav_entry : coeur (0,2,0) < ici (0,3,0)
+//      - base .dropdown-toggle : coeur (0,3,0) = ici (0,3,0), l'ordre tranche
+//      - survol .o_nav_entry : coeur (0,3,0) < ici (0,4,0)
+//      - survol .dropdown-toggle : coeur (0,4,0) = ici (0,4,0), l'ordre tranche
+//      - deroulant ouvert : coeur (0,5,0) = ici (0,5,0), l'ordre tranche
+//    Aucune de ces regles n'a besoin de !important — la couleur du coeur n'en
+//    porte pas.
+//
+//    #3F5666 sur blanc donne un contraste de 7,7:1, largement au-dessus du
+//    seuil AA.
+// ---------------------------------------------------------------------------
+.o_main_navbar .o_menu_sections .o_nav_entry,
+.o_main_navbar .o_menu_sections .dropdown-toggle,
+.o_main_navbar .o_menu_sections .o_nav_entry:hover,
+.o_main_navbar .o_menu_sections .o_nav_entry:focus,
+.o_main_navbar .o_menu_sections .o_nav_entry.focus,
+.o_main_navbar .o_menu_sections .dropdown-toggle:hover,
+.o_main_navbar .o_menu_sections .dropdown-toggle:focus,
+.o_main_navbar .o_menu_sections .dropdown-toggle.focus,
+.o_main_navbar .o_menu_sections .dropdown.show.dropdown-toggle {
+    color: $cj-sidebar-text;
+}
+
+// ---------------------------------------------------------------------------
+// 5. Decalage du contenu et fond de page.
+//
+//    .o_control_panel EST dans .o_action_manager — verifie sur deux sources :
+//    action_container.js rend l'action avec className="'o_action'" dans
+//    <div class="o_action_manager">, et webclient_layout.scss imbrique
+//    explicitement > .o_action_manager > .o_action > .o_control_panel. Les
+//    boutons « Nouveau » et « Importer Excel » degagent donc la colonne sans
+//    regle supplementaire.
+//
+//    PILE — ce qui passe au-dessus et en dessous de la colonne (1030) :
+//      - EN DESSOUS : tout le contenu ordinaire. .o_main_navbar ne declare
+//        AUCUN z-index (verifie : grep sur tout webclient/, seuls
+//        loading_indicator, burger_menu et le profileur en posent un), et
+//        .o_action_manager non plus. Ils sont en pile automatique.
+//      - AU-DESSUS : tout ce qui sort par le conteneur d'overlay, c'est-a-dire
+//        les menus deroulants, les popovers et les boites de dialogue —
+//        .o-overlay-item est en position: fixed avec z-index: $zindex-modal
+//        (1055, overlay_container.scss:1-4). Un deroulant de la barre s'ouvre
+//        donc PAR-DESSUS la colonne, ce qui est le comportement voulu.
+//      - Cas particuliers du coeur, tous au-dessus : l'indicateur de chargement
+//        ($zindex-modal + 1) et le menu burger ($zindex-tooltip + 10).
+//    $zindex-fixed est la valeur Bootstrap prevue pour un element fixe de
+//    chrome : au-dessus du contenu, sous les couches modales. Elle est dans la
+//    portee du bundle — _variables.scss de Bootstrap est charge directement
+//    dans web.assets_backend (manifeste web, ligne 53).
+//
+//    Le fond de page se pose sur .o_web_client, l'element qui le peint
+//    reellement dans le coeur (webclient.scss:26,
+//    background-color: $o-webclient-background-color). Meme specificite (0,1,0),
+//    l'ordre tranche.
+// ---------------------------------------------------------------------------
+.o_web_client {
+    background-color: $cj-page-bg;
+}
+
+.o_action_manager {
+    padding-left: 230px;
+}
+
+// ---------------------------------------------------------------------------
+// 6. La vue en carte flottante.
+//
+//    CORRECTION D'UNE CIBLE FAUSSE. La version precedente visait
+//    `.o_content > .o_view_controller` et ne s'appliquait A RIEN sur une vue
+//    plein ecran. La classe o_view_controller est posee sur la RACINE du
+//    controleur de vue (view.js:355-358, element rendu par
+//    list_controller.xml:5), laquelle CONTIENT <main class="o_content"> via
+//    web.Layout (layout.xml). o_view_controller est donc l'ANCETRE de
+//    .o_content, jamais son enfant : la regle du coeur
+//    `.o_content > .o_view_controller` (webclient_layout.scss:76) ne concerne
+//    que les vues IMBRIQUEES. C'est la raison pour laquelle la table paraissait
+//    toucher le bord — il n'y avait tout simplement pas de carte.
+//
+//    CONFIRME DEPUIS DANS LE NAVIGATEUR, note ici parce que la formulation
+//    ci-dessus se relit mal : o_view_controller et o_action ne sont pas deux
+//    elements, c'est LE MEME. Sur le kanban Pipeline il porte exactement
+//    « o_kanban_view o_view_controller o_action o_kanban_selection_available ».
+//    C'est aussi ce qui rend possible le compound de la regle 6 bis.
+//
+//    CIBLE : .o_action, qui est ce meme element racine — action_container.js
+//    le rend avec className="'o_action'". La carte enveloppe donc le panneau de
+//    controle ET la table, comme sur la maquette. Cela corrige au passage le
+//    desalignement de 16 px signale a l'etape precedente : les boutons et le
+//    tableau partagent desormais la meme boite.
+//
+//    height: calc(100% - 32px) — le coeur pose height: 100%
+//    (webclient_layout.scss:28) et .o_action_manager est en overflow: hidden.
+//    La marge n'entre pas dans box-sizing : sans reprendre la hauteur, les
+//    32 px de marge verticale pousseraient autant de contenu hors de la zone
+//    rognee, invisible et non defilable.
+//
+//    SPECIFICITE — %o-html-layout-fill est etendu par `html`, donc le selecteur
+//    du coeur compile en `html .o_web_client > .o_action_manager > .o_action`,
+//    soit (0,3,1). Trois classes seules (0,3,0) perdraient sur le compte
+//    d'elements ; le `html` en tete egalise a (0,3,1) et laisse l'ordre du
+//    bundle trancher. Seul height est dispute — marge, fond et rayon n'ont
+//    aucun concurrent.
+//
+//    Le rognage au rayon est gratuit : .o_action porte deja overflow: hidden
+//    (webclient_layout.scss:29).
+// ---------------------------------------------------------------------------
+html .o_web_client .o_action_manager > .o_action {
+    height: calc(100% - 32px);
+    margin: 16px;
+    border-radius: 8px;
+    background-color: #FFFFFF;
+}
+
+// ---------------------------------------------------------------------------
+// 6 bis. Exception kanban : la carte prend la couleur de page, pas du blanc.
+//
+//     POURQUOI CE N'EST PAS UN CONFLIT AVEC LA REGLE 6. .o_action est la meme
+//     CLASSE mais jamais le meme ELEMENT : ActionContainer rend le composant de
+//     vue avec className="'o_action'", et ce composant est detruit puis
+//     reconstruit a chaque changement de vue. Sa racine porte en plus la classe
+//     du TYPE de vue — computeViewClassName appelle getViewClass, qui renvoie
+//     `o_${type}_view` (views/utils.js:45-48). La racine d'un kanban est donc
+//     .o_action.o_kanban_view, celle d'une liste .o_action.o_list_view. Le
+//     compound suffit a separer les deux, sans :has() et sans toucher la liste.
+//
+//     Specificite : (0,4,1) contre (0,3,1) pour la regle 6, la couleur est donc
+//     bien remplacee, et rien d'autre — hauteur, marge et rayon restent ceux de
+//     la carte.
+//
+//     Pas de fuite vers les kanbans imbriques : un x2many en mode kanban porte
+//     lui aussi o_kanban_view (le coeur le cible ainsi, cf.
+//     .o_kanban_view.o_field_x2many_kanban), mais il vit A L'INTERIEUR du
+//     .o_action du formulaire et n'est jamais .o_action lui-meme.
+//
+//     CE QUE CELA REPEINT REELLEMENT — presque rien, et c'est voulu. Le plateau
+//     du kanban est peint par .o_kanban_renderer, qui se trouve DANS
+//     <main class="o_content">, lui-meme DANS .o_action. Le #F8F9FA du plateau
+//     couvre donc deja tout ce qui est sous le panneau de controle. Le blanc de
+//     la regle 6 n'etait visible que sur la bande du panneau — c'est
+//     exactement, et uniquement, ce que cette regle change.
+//
+//     Portee : TOUS les kanbans du backend, comme la regle 6 elle-meme est
+//     globale. La paire se lit alors simplement : une vue est posee sur une
+//     carte blanche, sauf un kanban, dont les colonnes fournissent deja leur
+//     surface. Restreindre au seul kanban Jaltest demanderait un :has() sur
+//     .o_action.
+// ---------------------------------------------------------------------------
+html .o_web_client .o_action_manager > .o_action.o_kanban_view {
+    background-color: $cj-page-bg;
+}
+
+// ---------------------------------------------------------------------------
+// 6 ter. Le panneau de controle peint SON PROPRE blanc par-dessus.
+//
+//     Repeindre .o_action ne suffisait pas : control_panel.scss:1-3 pose
+//     directement
+//         background-color: $o-control-panel-background-color;
+//     et cette valeur remonte a $o-view-background-color, donc du blanc.
+//
+//     AUCUNE VARIABLE CSS N'EXISTE POUR CE FOND, contrairement au plateau du
+//     kanban ou --KanbanGroup-background permettait de rester sur le canal du
+//     coeur. $o-control-panel-background-color est une variable SCSS, resolue a
+//     la compilation : il ne reste rien a surcharger a l'execution, d'ou une
+//     surcharge de la propriete elle-meme.
+//
+//     transparent plutot que $cj-page-bg : le panneau suit alors la couleur de
+//     .o_action posee en 6 bis, et suivra tout changement futur de celle-ci
+//     sans qu'on ait deux valeurs a garder synchronisees.
+//
+//     Meme compound qu'en 6 bis, le panneau etant un descendant de la racine de
+//     vue. Specificite (0,5,1) contre (0,1,0) pour le coeur.
+//
+//     LA BORDURE BASSE RESTE, ET C'EST DELIBERE — voir le rapport. Le coeur
+//     pose border-bottom: var(--ControlPanel-border-bottom, 1px solid #dee2e6).
+//     Il la neutralise bien pour les kanbans (kanban_controller.scss:74-78)
+//     mais UNIQUEMENT sous md : la regle est enfermee dans
+//     media-breakpoint-down(md) + media-only(screen). Sur un poste de travail
+//     le trait gris subsiste donc, et se lira comme une couture une fois le
+//     fond parti. Le levier, si on veut l'enlever, est la variable du coeur —
+//     --ControlPanel-border-bottom: none — pas une surcharge de la propriete.
+//     Non applique : c'est une separation voulue par le coeur, l'enlever est un
+//     choix de conception, pas une correction.
+// ---------------------------------------------------------------------------
+html .o_web_client .o_action_manager > .o_action.o_kanban_view .o_control_panel,
+html .o_web_client .o_action_manager > .o_action.o_list_view .o_control_panel {
+    background-color: transparent;
+}
+
+// ---------------------------------------------------------------------------
+// 6 quater. Vues liste : les controles sur la page, la carte sur le tableau.
+//
+//     POURQUOI TRANSPARENT NE SUFFISAIT PAS ICI. Sur un kanban, le plateau
+//     repeint tout ce qui est sous le panneau, si bien que rendre le panneau
+//     transparent laissait voir .o_action, deja passe en couleur de page par la
+//     regle 6 bis. Sur une liste il n'y a pas de plateau : sous le panneau
+//     transparent, c'est le BLANC de .o_action (regle 6) qui reapparaissait.
+//     Transparent seul n'aurait donc rien change a l'ecran.
+//
+//     La carte doit donc quitter .o_action pour l'element qui contient le
+//     tableau SANS le panneau. Chaine reelle, relue dans les gabarits :
+//
+//       div.o_list_view.o_view_controller.o_action     list_controller.xml:5
+//       ├─ .o_control_panel                            layout.xml, la bande
+//       └─ main.o_content                              layout.xml
+//          └─ div.o_list_renderer.o_renderer.table-responsive
+//             └─ table.o_list_table                    list_renderer.xml:6-13
+//
+//     CIBLE : main.o_content. C'est le premier element sous la racine qui porte
+//     le tableau sans porter le panneau. Ce n'est PAS le meme piege qu'a
+//     l'etape de la carte : la, .o_view_controller avait ete pris pour un
+//     enfant de .o_content alors qu'il en est l'ancetre — c'est-a-dire
+//     .o_action lui-meme. Ici on descend d'un cran, on ne remonte pas.
+//
+//     AUCUN CALCUL DE HAUTEUR N'EST NECESSAIRE, contrairement a .o_action.
+//     .o_content porte bien height: 100% et overflow: auto
+//     (webclient_layout.scss), mais on ne lui ajoute AUCUNE marge : le retrait
+//     de 16 px vient deja de la marge de .o_action, posee en regle 6 et
+//     conservee. Rien ne deborde, donc pas de calc() a maintenir.
+//     (Et si une marge devenait un jour necessaire ici, elle serait sans danger
+//     : .o_content est un flex item de .o_action, en flex-flow column, et
+//     flexbox tient compte des marges dans le calcul de l'espace libre. C'est
+//     precisement ce que .o_action n'a pas — simple bloc dans
+//     .o_action_manager, d'ou le calc(100% - 32px) de la regle 6.)
+//
+//     L'EN-TETE BLEU RESTE AFFLEURANT. Le tableau commence exactement au bord
+//     haut de .o_content, qui n'a aucun padding ; le thead colle en haut de
+//     .o_list_renderer, lequel remplit .o_content. Le rayon de 8 px pose ici
+//     egale les 0.5rem deja poses sur les th d'angle (list.scss regle 1), donc
+//     les deux courbes coincident. .o_content etant en overflow: auto, le rayon
+//     rogne bien le fond bleu du thead — pas besoin d'overflow: hidden.
+//
+//     Les vues FORMULAIRE ne sont pas concernees : la regle 6 reste leur cas
+//     par defaut, carte blanche sur .o_action.
+// ---------------------------------------------------------------------------
+html .o_web_client .o_action_manager > .o_action.o_list_view {
+    background-color: $cj-page-bg;
+}
+
+// ---------------------------------------------------------------------------
+// 6 quinquies. La carte suit son contenu, pas la fenetre.
+//
+//     CORRECTION DE CIBLE, pas de valeur. La carte etait sur main.o_content,
+//     dont le height: 100% vient du COEUR
+//     (webclient_layout.scss, `html .o_web_client > .o_action_manager >
+//     .o_action .o_content`) et non de nos regles. Elle remplissait donc la
+//     fenetre quel que soit le nombre de lignes : sur Contacts, huit lignes
+//     laissaient ~400 px de blanc vide et la carte semblait courir jusqu'en bas.
+//
+//     POURQUOI PAS height: auto / max-height SUR .o_content — c'etait le levier
+//     evident, et il casse l'en-tete colle. .o_content est un flex item en
+//     flex: 1 1 auto : il faudrait aussi annuler le grow, et surtout, une fois
+//     .o_content en hauteur automatique, le height: 100% de .o_list_renderer se
+//     resout contre une hauteur indefinie, donc en auto. Le renderer prend
+//     alors la hauteur de la table, cesse d'etre borne, et c'est .o_content qui
+//     defile — en emportant le thead hors de vue. Or c'est exactement dans le
+//     bloc qui pose height: 100% sur le renderer que le coeur rend le thead
+//     collant (list_renderer.scss:15-23) : les deux vont ensemble.
+//
+//     CIBLE RETENUE : .o_list_renderer, avec height: auto et max-height: 100%.
+//     .o_content garde sa hauteur du coeur, intacte, et ne porte plus que le
+//     fond de page herite de .o_action.
+//
+//     Ce qui en decoule, et qui est le point important : L'ELEMENT QUI DEFILE
+//     NE CHANGE PAS. Le renderer reste le conteneur de defilement — il l'etait
+//     deja, sa classe table-responsive lui donnant overflow-x: auto, donc
+//     overflow-y calcule a auto. Avec 543 lignes il est plafonne a 100 % et
+//     defile en interne, exactement comme aujourd'hui ; le thead colle a son
+//     bord haut reste donc epingle. Avec huit lignes il se reduit a son
+//     contenu, et la couleur de page reapparait dessous.
+//
+//     max-height: 100% se resout parce que .o_content garde une hauteur
+//     definie. C'est toute la raison de ne pas y toucher.
+//
+//     Le rayon rogne bien le fond bleu du thead : le renderer est deja un
+//     conteneur de defilement, aucun overflow: hidden a ajouter.
+//
+//     HORS D'ATTEINTE DU KANBAN. Le selecteur passe par .o_action.o_list_view,
+//     et getViewClass ne pose qu'une seule classe de type par racine : un
+//     element ne peut pas etre a la fois .o_list_view et .o_kanban_view. Il n'y
+//     a de toute facon pas de .o_list_renderer dans un kanban. Les colonnes
+//     pleine hauteur de la regle 14 bis ne sont pas concernees.
+// ---------------------------------------------------------------------------
+html .o_web_client .o_action_manager > .o_action.o_list_view > .o_content > .o_list_renderer {
+    height: auto;
+    max-height: 100%;
+    background-color: #FFFFFF;
+    border-radius: 8px;
+}
+
+// ---------------------------------------------------------------------------
+// 7. Sous md : plus de decalage.
+//
+//    media-breakpoint-down(md) compile en max-width: 767.98px, ce qui colle
+//    EXACTEMENT a la frontiere du client web : navbar.xml enveloppe les
+//    sections dans <t t-if="!this.ui.isSmall">, et isSmall vaut
+//    size <= SIZES.SM (ui_service.js:151), soit 767 px au plus. Un
+//    max-width: 768px ecrit a la main serait faux d'un pixel — a 768 px pile
+//    les sections SONT rendues, et le contenu se retrouverait sous la colonne.
+//
+//    Seul le decalage est annule. Inutile de defaire la regle 3 : sous cette
+//    largeur .o_menu_sections n'est pas rendu du tout, ses regles n'ont donc
+//    aucune cible, et c'est le menu burger qui prend le relais.
+// ---------------------------------------------------------------------------
+@include media-breakpoint-down(md) {
+    .o_action_manager {
+        padding-left: 0;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 8. Densite des entrees de la colonne.
+//
+//    Le coeur les taille sur la hauteur de la barre : height et line-height
+//    valent tous deux calc(var(--o-navbar-height) - 0), soit 46 px
+//    (navbar.variables.scss:39 et :58, via les deux placeholders). C'etait juste
+//    tant qu'elles etaient DANS la barre ; dans une colonne, cela les espace
+//    beaucoup trop.
+//
+//    Tout est scope a .o_menu_sections, donc le menu burger du mobile — qui
+//    utilise .o_nav_entry lui aussi (burger_menu.xml:8) mais hors de ce
+//    conteneur — n'est pas touche.
+//
+//    Specificites : le coeur atteint .o_nav_entry en (0,2,0) et
+//    .dropdown-toggle:not(.o-dropdown-toggle-custo) en (0,3,0). Les selecteurs
+//    ci-dessous sont en (0,3,0) : ils battent le premier, egalisent le second,
+//    et l'ordre du bundle tranche.
+// ---------------------------------------------------------------------------
+.o_main_navbar .o_menu_sections .o_nav_entry,
+.o_main_navbar .o_menu_sections .dropdown-toggle {
+    height: 32px;
+    line-height: 32px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+// ---------------------------------------------------------------------------
+// 9. Icones de menu.
+//
+//    Selection par [data-menu-xmlid] et non par position : navbar.xml pose cet
+//    attribut depuis section.xmlid, qui est l'identifiant COMPLET du menuitem.
+//    Un :nth-child casserait au premier menu ajoute, retire ou reordonne ; un
+//    xmlid ne bouge qu'a la main. Les cinq valeurs viennent de
+//    commercial_jaltest/views/menus.xml, relues et non devinees.
+//
+//    L'attribut est pose aussi bien sur les entrees simples que sur le bouton
+//    d'un menu a enfants : le selecteur ne cible donc pas .o_nav_entry mais
+//    l'attribut lui-meme, et couvre les deux formes.
+//
+//    La regle de forme ci-dessous ne pose PAS de content. Sans content, un
+//    pseudo-element n'est pas genere du tout : les menus des autres
+//    applications ne recoivent donc ni icone ni espace reserve.
+//
+//    letter-spacing: 0 est necessaire — sans lui, le 0.06em de la regle 8
+//    s'appliquerait au glyphe et ajouterait un blanc parasite a sa droite,
+//    en plus des 10 px voulus.
+//
+//    L'alignement sur une seule ligne de base est acquis sans rien ecrire :
+//    l'entree est deja en display: flex + align-items: center
+//    (%-main-navbar-entry-base), donc le pseudo-element et le libelle sont deux
+//    items centres verticalement.
+// ---------------------------------------------------------------------------
+.o_main_navbar .o_menu_sections [data-menu-xmlid]::before {
+    flex: 0 0 auto;
+    width: 16px;
+    margin-right: 10px;
+    font-family: "FontAwesome";
+    font-size: 13px;
+    font-weight: normal;
+    letter-spacing: 0;
+    text-align: center;
+}
+
+.o_main_navbar .o_menu_sections [data-menu-xmlid="commercial_jaltest.menu_commercial_prospects"]::before {
+    content: "\f0c0";  // fa-users
+}
+
+.o_main_navbar .o_menu_sections [data-menu-xmlid="commercial_jaltest.menu_commercial_contacts"]::before {
+    content: "\f2b9";  // fa-address-book
+}
+
+.o_main_navbar .o_menu_sections [data-menu-xmlid="commercial_jaltest.menu_commercial_products"]::before {
+    content: "\f1b2";  // fa-cube
+}
+
+.o_main_navbar .o_menu_sections [data-menu-xmlid="commercial_jaltest.menu_commercial_pipeline"]::before {
+    content: "\f0b0";  // fa-filter
+}
+
+.o_main_navbar .o_menu_sections [data-menu-xmlid="commercial_jaltest.menu_commercial_calendar"]::before {
+    content: "\f073";  // fa-calendar
+}
+
+// ---------------------------------------------------------------------------
+// 10. Panneau de controle sur DEUX rangees.
+//
+//     Cible : le titre seul sur la premiere rangee, puis boutons / recherche /
+//     pagination sur la seconde.
+//
+//     POURQUOI display: contents EST INDISPENSABLE — NE PAS SUPPRIMER.
+//
+//     Le gabarit (control_panel.xml) place les boutons et le fil d'Ariane dans
+//     un MEME conteneur, .o_control_panel_breadcrumbs, tandis que la recherche
+//     (.o_control_panel_actions) et la pagination (.o_control_panel_navigation)
+//     sont ses FRERES, un cran au-dessus, dans .o_control_panel_main :
+//
+//         .o_control_panel_main
+//         ├─ .o_control_panel_breadcrumbs
+//         │  ├─ .o_control_panel_main_buttons   « Nouveau », « Importer Excel »
+//         │  ├─ .o_breadcrumb                   le titre, et l'engrenage
+//         │  └─ div.me-auto                     cale
+//         ├─ .o_control_panel_actions           la recherche
+//         └─ .o_control_panel_navigation        la pagination
+//
+//     Un simple order suffirait a faire passer le titre AVANT les boutons —
+//     ce sont deja des freres flex. Mais il ne suffit PAS a la mise en deux
+//     rangees voulue : faire passer .o_control_panel_breadcrumbs a la ligne en
+//     interne donnerait un bloc de deux lignes avec la recherche et la
+//     pagination A COTE, pas EN DESSOUS. Pour que les cinq elements partagent
+//     le meme contexte flex, il faut dissoudre la boite intermediaire, et c'est
+//     exactement ce que fait display: contents.
+//
+//     Ce n'est pas un emprunt : le gabarit lui-meme emploie d-contents deux
+//     fois (.o_fallback_breadcrumbs, .o_control_panel_breadcrumbs_actions), et
+//     utilities_custom.scss:47-52 ajoute deliberement `contents` a l'utilitaire
+//     display. C'est l'idiome du fichier.
+//
+//     PIEGE DE SELECTION — display: contents supprime la BOITE, pas le NOEUD.
+//     L'arbre DOM est inchange, donc .o_breadcrumb reste un enfant de
+//     .o_control_panel_breadcrumbs et NON de .o_control_panel_main. Les
+//     selecteurs ci-dessous suivent l'arbre reel ; ecrire
+//     `.o_control_panel_main > .o_breadcrumb` ne matcherait rien.
+//
+//     LES QUATRE COUTS, traites ici et non decouverts au rechargement :
+//
+//     a) d-flex vaut display: flex !important : d'ou le !important.
+//     b) div.me-auto devient un item flex libre porteur de
+//        margin-right: auto !important. Une marge auto absorbe l'espace libre
+//        AVANT que justify-content ne s'applique : la cale collerait recherche
+//        et pagination a droite au lieu de les laisser se repartir. Elle est
+//        donc masquee. C'est un pur element d'espacement, sans contenu.
+//        ATTENTION : ce masquage n'a de sens QUE tant que la boite est
+//        dissoute. Retirer display: contents sans retablir la cale rendrait au
+//        coeur une mise en page fausse — les deux vont ensemble.
+//     c) flex-lg-nowrap empeche tout retour a la ligne au-dessus de 992 px.
+//        Il est neutralise en (0,2,0), donc au-dessus des (0,1,0) de
+//        l'utilitaire, a toutes les largeurs et sans dependre de l'ordre.
+//     d) gap-1 et h-lg-100 du conteneur dissous deviennent inertes : l'espacement
+//        retombe sur gap-2 / gap-lg-3 de .o_control_panel_main. Accepte — le
+//        gap de rangee qui en resulte fait precisement respirer le titre
+//        au-dessus des boutons.
+//
+//     Sur la seconde rangee, l'ordre vient du coeur et tombe juste au-dessus de
+//     992 px : boutons (order 0), recherche (order-lg-1), pagination
+//     (order-lg-2), que justify-content-between repartit gauche / centre /
+//     droite. En dessous, le coeur inverse recherche et pagination — son
+//     choix responsive, laisse tel quel.
+//
+//     PORTEE : tout le backend, comme les regles 1 a 4 de list.scss. Ce
+//     panneau est le meme partout ; l'habiller ici l'habille pour toutes les
+//     vues, ce qui est l'objet d'un theme.
+// ---------------------------------------------------------------------------
+.o_control_panel .o_control_panel_main {
+    flex-wrap: wrap !important;
+}
+
+.o_control_panel .o_control_panel_breadcrumbs {
+    display: contents !important;
+}
+
+// La cale — voir le cout (b) ci-dessus.
+.o_control_panel .o_control_panel_breadcrumbs > .me-auto {
+    display: none;
+}
+
+// Le titre prend la premiere rangee pour lui seul. flex: 0 0 100% plutot que
+// width: 100% : la base vaut la rangee entiere, sans grandir ni retrecir, donc
+// rien ne peut venir se glisser a cote.
+.o_control_panel .o_control_panel_breadcrumbs > .o_breadcrumb {
+    order: -1;
+    flex: 0 0 100%;
+}
+
+// ---------------------------------------------------------------------------
+// 11. Le titre se lit comme un titre.
+//
+//     La taille n'est pas en cause : le gabarit porte deja fs-4
+//     (breadcrumbs.xml, branche sans fil d'Ariane). Ce qui manquait, c'est la
+//     graisse et la profondeur de la couleur.
+//
+//     .fs-4 N'EST PAS DECORATIF DANS CE SELECTEUR, c'est lui qui restreint la
+//     regle au bon element. Breadcrumbs a deux branches (breadcrumbs.xml) :
+//       - sans fil d'Ariane — action racine, notre cas :
+//         class="o_last_breadcrumb_item active d-flex fs-4 min-w-0 …"
+//       - avec fil d'Ariane — apres ouverture d'une fiche :
+//         class="o_last_breadcrumb_item active d-flex gap-2 … lh-sm"
+//     Seule la premiere porte fs-4. Sans ce compound, la regle atteindrait
+//     aussi le NOM DE LA FICHE sur la seconde ligne d'un fil d'Ariane, qui
+//     deviendrait bleu et gras alors que c'est le chemin au-dessus qui est le
+//     titre. Si une version future retire fs-4, la regle cesse simplement de
+//     s'appliquer — le titre reprend sa couleur d'origine, sans casse.
+// ---------------------------------------------------------------------------
+.o_control_panel .o_breadcrumb .o_last_breadcrumb_item.fs-4 {
+    color: $cj-blue;
+    font-weight: 600;
+}
+
+// ---------------------------------------------------------------------------
+// 12. Largeur de la recherche.
+//
+//     MECANISME — deux choses la gouvernent, et aucune n'est la « taille propre
+//     de la searchview » :
+//
+//     a) .o_cp_searchview est un input-group Bootstrap (search_bar.xml:90), et
+//        .input-group porte width: 100%. Le champ occupe donc tout son parent,
+//        quel qu'il soit. Le coeur ne lui donne AUCUNE regle SCSS propre
+//        (verifie : zero occurrence de o_cp_searchview dans les .scss du
+//        coeur), il n'y a donc rien a surcharger de ce cote.
+//
+//     b) Ce parent, .o_control_panel_actions, est en w-lg-auto : sa largeur
+//        suit son contenu. Mais surtout, .o_control_panel_navigation porte
+//        flex-grow-1 et absorbe TOUT l'espace libre de la rangee. Or le grow
+//        est resolu AVANT l'alignement : justify-content-between n'a alors plus
+//        rien a repartir, et la recherche se retrouve collee aux boutons. C'est
+//        la vraie cause de l'aspect « colle a gauche », pas une largeur.
+//
+//     D'ou les deux corrections : on rend son grow a zero pour que
+//     justify-content-between reprenne la main, et on donne a la recherche une
+//     base de 360 px. flex-basis, et non width, parce que w-lg-auto vaut
+//     width: auto !important — la base flex, elle, n'est pas disputee.
+//
+//     Restreint a lg et au-dessus : en dessous, le coeur met la recherche en
+//     w-100 sur sa propre rangee et inverse son ordre avec la pagination. Cette
+//     mise en page mobile est correcte telle quelle.
+//
+//     360 px est un choix de proportion, pas une mesure : la maquette n'est pas
+//     a l'echelle 1 d'un ecran reel. Une seule valeur a changer.
+// ---------------------------------------------------------------------------
+@include media-breakpoint-up(lg) {
+    .o_control_panel .o_control_panel_navigation {
+        flex-grow: 0 !important;
+    }
+
+    .o_control_panel .o_control_panel_actions {
+        flex: 0 1 360px;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 13. Libelles des boutons : capitales, et un plus devant « Nouveau ».
+//
+//     Ce qui est atteignable ici et ce qui ne l'est pas : la CASSE et l'ICONE
+//     sont de la presentation, donc du CSS. Le MOT « New » est une chaine
+//     traduisible du coeur, et il s'affiche en anglais parce que l'interface
+//     est en anglais — voir le rapport. Rien n'est tente ici pour le remplacer :
+//     un content: "Nouveau" en CSS serait du texte non traduisible, illisible
+//     pour un lecteur d'ecran et faux des que la langue changera.
+//
+//     text-transform n'altere pas la valeur, seulement son rendu : la chaine
+//     reste « New » pour la traduction le jour ou le pack francais sera pose.
+//
+//     PORTEE : tout le backend, comme les regles 10 a 12. Consequence a
+//     connaitre — les boutons « Save » et « Discard » d'un formulaire passeront
+//     eux aussi en capitales. C'est coherent pour un theme, mais c'est un choix.
+//     Le restreindre a la liste des prospects tiendrait en un prefixe
+//     .o_list_view:has(th[data-name="prospect_status"]).
+// ---------------------------------------------------------------------------
+.o_control_panel .o_control_panel_main_buttons .btn {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.o_control_panel .o_control_panel_main_buttons .o_list_button_add::before {
+    content: "+";
+    margin-right: 0.4em;
+    font-weight: 700;
+}
+
+// ---------------------------------------------------------------------------
+// 14. Kanban Pipeline — colonnes etroites, teintees, titres en capitales.
+//
+//     ANCRE : [name="jaltest_interest_ids"]. Le champ n'a aucune occurrence
+//     dans odoo/addons, et il porte un widget — ce dernier point est la
+//     condition, voir le piege ci-dessous. .o_kanban_grouped est ajoute pour
+//     depasser la specificite du coeur, qui declare ses variables sur
+//     .o_kanban_renderer.o_kanban_grouped, soit (0,2,0).
+//
+//     PIEGE — DANS UN KANBAN, UN <field> SANS widget N'EMET PAS name.
+//     La premiere version de cette regle etait ancree sur
+//     [name="days_in_state"] et ne s'appliquait A RIEN : le bundle compilait,
+//     la regle etait bien servie au navigateur, et le selecteur ne trouvait
+//     simplement jamais de cible. kanban_compiler.js:100-110 compile un
+//     <field> DEPOURVU de widget en un simple <span t-out="…">, sans classe et
+//     sans attribut ; et la recopie des attributs de l'arche, plus bas
+//     (:131-147), est elle aussi conditionnee a el.hasAttribute("widget").
+//     Seule la branche AVEC widget passe par web.Field, dont le gabarit porte
+//     t-att-name="props.name".
+//
+//     Sur cette carte, seuls jaltest_interest_ids (many2many_tags), user_id
+//     (many2one_avatar_user) et activity_ids (kanban_activity) emettent donc
+//     un name. partner_id et days_in_state, sans widget, n'en emettent pas.
+//     NE PAS ancrer une regle de kanban sur un champ sans widget : la panne
+//     est totalement silencieuse.
+//
+//     Cette arche sert Pipeline ET Contacts — aucune des deux actions ne la
+//     nomme dans view_ids, elles la resolvent par modele + type. Habiller ici
+//     habille les deux, comme pour la liste.
+//
+//     LES DEUX LISTES PORTENT LE MEME ATTRIBUT, et pourtant elles ne peuvent
+//     pas etre atteintes. jaltest_interest_ids y est rendu en many2many_tags
+//     lui aussi, donc [name="jaltest_interest_ids"] existe bien dans leurs
+//     cellules. Ce qui les protege n'est pas l'attribut mais le PREFIXE : le
+//     :has() est evalue sur .o_kanban_renderer.o_kanban_grouped, et une
+//     cellule de liste vit sous .o_list_view / .o_list_renderer. Les deux
+//     controleurs de vue sont exclusifs — une vue liste n'est jamais rendue
+//     a l'interieur d'un renderer kanban, ni l'inverse. Aucune imbrication ne
+//     les met en contact, pas meme un x2many : un kanban imbrique n'est pas
+//     groupe, donc .o_kanban_grouped est absent de toute facon.
+//
+//     TOUT PASSE PAR LES VARIABLES DU COEUR, jamais par les proprietes
+//     qu'elles alimentent. Ce n'est pas une preference de style : le fond de
+//     colonne est redefini par kanban_column_progressbar.scss:4 sur
+//     .o_kanban_group_show_* quand on CLIQUE une barre de progression. Ecrire
+//     background: directement tuerait ce retour visuel, que la barre reste
+//     visible justement pour conserver. En posant la variable sur un ANCETRE,
+//     la redefinition du coeur, portee par un element plus proche, continue de
+//     l'emporter au clic.
+//
+//     LARGEUR — le coeur pose min-width: var(--KanbanGroup-width) avec
+//     flex: 1 1 et max-width: var(--KanbanGroup-max-width)
+//     (kanban_controller.scss:210-216). Au-dessus de lg, --KanbanGroup-width
+//     vaut 320 + 2 x 16 = 352 px : six colonnes en demandaient 2112, d'ou le
+//     defilement.
+//
+//     Dimensionne pour HUIT colonnes, pas six. group_expand renvoie les six de
+//     KANBAN_STAGE_COLUMNS, mais le coeur fait l'UNION avec les groupes reels
+//     (orm/models.py:2374-2376, web/models/models.py:948-952) : prospect et
+//     cancel reapparaissent des qu'un dossier s'y trouve, et la Selection en
+//     compte huit.
+//
+//       1366 - 230 (colonne laterale) - 32 (marge de la carte)
+//            - ~15 (barre de defilement verticale)   ~= 1089 px utiles
+//       8 x 130 = 1040 <= 1089, il reste ~49 px de jeu
+//       carte = 130 - 2 x 6 = 118 px
+//
+//     max-width passe a none pour que flex: 1 1 reprenne la main quand il y a
+//     MOINS de colonnes : a six, chacune s'etale a ~181 px. Le 1.25 du coeur
+//     les aurait plafonnees a 162 px en laissant un vide a droite.
+//
+//     min-width: 0 sur la carte est OBLIGATOIRE. kanban_record.scss:10 pose
+//     min-width: 150px, plancher qui a lui seul empechait toute colonne sous
+//     162 px. La carte est en width: 100% en mode groupe
+//     (kanban_controller.scss:202-204) : c'est donc la colonne qui commande.
+//
+//     Le fond : mix a 6 % de $cj-blue dans du blanc, ~#F0F6FB. Note honnete —
+//     c'est un peu PLUS soutenu que $cj-page-bg, pas plus clair. Le plateau
+//     derriere n'est pas $cj-page-bg mais le gris $o-gray-100 du coeur
+//     (--Kanban-background), et la carte de contenu est blanche : une teinte
+//     plus claire que #F4FAFF y serait indistinguable du blanc. Une seule
+//     valeur a changer si le rendu ne convient pas.
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 14 bis. Colonnes pleine hauteur.
+//
+//     LE FOND EST BIEN SUR .o_kanban_group, pas sur un enveloppant interne :
+//     verifie dans le bundle compile, ou la seule regle qui le pose est
+//     .o_kanban_renderer.o_kanban_grouped .o_kanban_group{background:
+//     var(--KanbanGroup-background)}. Le gabarit le confirme : la colonne n'a
+//     pour enfants que KanbanHeader et les cartes (kanban_renderer.xml:13-19).
+//
+//     POURQUOI IL S'ARRETAIT AUX CARTES. Le conteneur est bien un flex, et
+//     align-items n'est defini NULLE PART — verifie sur tout le bundle
+//     compile, pas seulement sur le SCSS de web — il vaut donc stretch par
+//     defaut. Le probleme n'est pas la : c'est que .o_kanban_grouped porte
+//     min-height: 100% et AUCUNE hauteur definie. Dans un conteneur flex a une
+//     seule ligne dont la taille transversale est indefinie, la ligne prend la
+//     hauteur du contenu le plus haut, et stretch n'etire les items que
+//     jusqu'a CETTE ligne — pas jusqu'au min-height du conteneur. La zone
+//     gagnee par min-height reste donc non peinte.
+//
+//     C'est aussi pourquoi le align-content-stretch que le coeur pose sur le
+//     renderer (kanban_renderer.xml:6) ne sert a rien : align-content est
+//     ignore tant que flex-wrap vaut nowrap, ce qui est le cas en mode groupe.
+//
+//     LE CORRECTIF rend la taille transversale DEFINIE (height: 100%), ce qui
+//     permet au pourcentage de la colonne de se resoudre, puis pose
+//     min-height: 100% sur la colonne.
+//
+//     min-height et NON height sur la colonne, c'est tout l'enjeu : une
+//     colonne chargee depasse la hauteur du plateau, son fond suit son contenu,
+//     et c'est .o_content — deja en overflow: auto — qui defile. Avec height
+//     le fond serait rogne a la hauteur visible. Aucune valeur en pixels ni en
+//     vh : tout est relatif au plateau.
+// ---------------------------------------------------------------------------
+.o_kanban_renderer.o_kanban_grouped:has([name="jaltest_interest_ids"]) {
+    --KanbanGroup-padding-h: 6px;
+    --KanbanGroup-width: 130px;
+    --KanbanGroup-max-width: none;
+    // 14 % et non 6 %. Mesure du bas de la pile, prise dans le bundle compile :
+    // le plateau est peint par .o_kanban_renderer avec --Kanban-background,
+    // qui vaut #F8F9FA ($o-gray-100), et les cartes sont blanches
+    // ($o-view-background-color). Le premier essai a 6 % donnait #F0F6FB,
+    // coince entre les deux : l'ensemble se lisait comme une seule surface.
+    //
+    // ROUTE CHOISIE : approfondir la TEINTE, sans toucher au plateau.
+    // Depuis que les colonnes montent sur toute la hauteur, le plateau n'est
+    // plus visible que dans les gouttieres de 4 px — le repeindre ne
+    // deplacerait presque aucun pixel, alors que la colonne est la grande
+    // surface. Cela evite en prime de toucher a --Kanban-background, que le
+    // coeur reutilise pour le border-top du renderer et pour les colonnes
+    // repliees.
+    //
+    // La pile fait donc trois niveaux distincts :
+    //   plateau  #F8F9FA   (coeur, inchange)
+    //   colonne  #DDEBF6   (ici)
+    //   cartes   #FFFFFF   (coeur, inchange)
+    --KanbanGroup-background: #{mix($cj-blue, #FFFFFF, 14%)};
+    --KanbanRecord-padding-v: 6px;
+    --KanbanRecord-padding-h: 8px;
+
+    // Gouttiere entre colonnes : --Kanban-gap est la variable prevue par le
+    // coeur, consommee par gap: var(--Kanban-gap) sur le renderer
+    // (kanban_controller.scss:134) et laissee a `unset` par defaut. Le coeur
+    // s'en sert lui-meme, a 8 px, pour les kanbans imbriques dans un
+    // formulaire : c'est l'idiome, pas un detournement.
+    //
+    // 4 px et pas davantage, a cause du budget de largeur : huit colonnes
+    // demandent 8 x 130 + 7 x 4 = 1068 px, contre ~1089 disponibles. A 8 px de
+    // gouttiere on repasserait au-dessus et le defilement reviendrait. A six
+    // colonnes il reste 800 px, tres large.
+    --Kanban-gap: 4px;
+
+    // Toutes les declarations AVANT les regles imbriquees : Dart Sass deprecie
+    // l'ordre inverse et peut reordonner la sortie.
+    height: 100%;
+
+    > .o_kanban_group {
+        min-height: 100%;
+        // Aucun rayon n'est expose en variable par le coeur — verifie, il n'y
+        // a pas de border-radius du tout dans kanban_controller.scss. C'est
+        // donc la seule propriete posee en direct ici.
+        border-radius: 8px;
+
+        // Sans cela le rayon haut ne se verrait pas : l'en-tete est colle en
+        // haut de la colonne et porte background: inherit
+        // (kanban_controller.scss:249-251), donc il repeindrait des angles
+        // droits par-dessus. `inherit` reprend le rayon du parent et reste
+        // synchronise si la valeur ci-dessus change.
+        //
+        // Pas d'overflow: hidden sur la colonne pour obtenir le meme resultat :
+        // cela ferait de la colonne un conteneur de defilement et casserait le
+        // position: sticky de l'en-tete.
+        > .o_kanban_header {
+            border-top-left-radius: inherit;
+            border-top-right-radius: inherit;
+        }
+    }
+
+    // Le plancher du coeur, leve : sans cela la colonne ne descend pas sous
+    // 150 + 2 x padding. Le fond, la bordure et le padding sont poses sur ce
+    // meme element (kanban_record.scss:31-37), le rayon s'y applique donc
+    // proprement, sans element interne a rogner.
+    .o_kanban_record {
+        min-width: 0;
+        border-radius: 6px;
+
+        // ESPACEMENT VERTICAL — remplace une marge NEGATIVE du coeur.
+        // kanban_record.scss:11 pose margin: 0 0 (-$border-width), soit
+        // margin-bottom: -1px : les cartes se chevauchent d'un pixel pour que
+        // leurs bordures fusionnent en un seul trait. C'est voulu par le coeur,
+        // et c'est ce qui les faisait lire comme un bloc unique. Rien dans
+        // .o_kanban_grouped ne la corrige — ce bloc n'y redefinit que width.
+        //
+        // AUCUNE VARIABLE UTILISABLE ICI, malgre les apparences.
+        // --KanbanRecord-margin-v existe bien (kanban_controller.scss:99) mais
+        // n'alimente la marge des cartes que dans .o_kanban_ungrouped (:355) et
+        // --Kanban-padding (:350) : en mode GROUPE elle n'est cablee nulle
+        // part, la poser ne produirait donc rien. C'est la difference avec
+        // --Kanban-gap, que le renderer consomme reellement. D'ou une
+        // surcharge directe de la propriete.
+        //
+        // margin-bottom seul, pas margin : les marges laterales du coeur
+        // restent a 0, la largeur des colonnes est donc intacte et les six
+        // etapes continuent de tenir sans defilement.
+        margin-bottom: 6px;
+    }
+
+    // fs-4 et text-900 sont des utilitaires, donc en !important : la taille et
+    // la couleur ne se surchargent pas autrement. text-transform et
+    // letter-spacing n'ont aucun concurrent.
+    .o_column_title {
+        font-size: 11px !important;
+        color: $cj-blue !important;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+}

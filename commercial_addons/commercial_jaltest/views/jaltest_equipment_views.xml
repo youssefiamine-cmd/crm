@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Équipement Jaltest. Saisi en ligne sur la fiche partenaire et sur
+         le dossier ; ces deux vues servent de repli et pour l'ouverture
+         d'une ligne en plein écran.
+         ================================================================ -->
+        <record id="view_jaltest_equipment_search" model="ir.ui.view">
+            <field name="name">jaltest.equipment.search</field>
+            <field name="model">jaltest.equipment</field>
+            <field name="arch" type="xml">
+                <search string="Recherche Équipement">
+                    <field name="serial_number"/>
+                    <field name="partner_id"/>
+                    <field name="product_id"/>
+                </search>
+            </field>
+        </record>
+
+    <record id="view_jaltest_equipment_list" model="ir.ui.view">
+        <field name="name">jaltest.equipment.list</field>
+        <field name="model">jaltest.equipment</field>
+        <field name="arch" type="xml">
+            <!-- Vue partagée par les trois écrans : la fiche client, le
+                 dossier et la vue autonome. Aucun <list> en ligne ailleurs —
+                 une sous-vue écrite dans une arche remplacerait celle-ci et
+                 il faudrait à nouveau ajouter chaque colonne trois fois.
+
+                 product_name n'est pas une colonne : le Many2one Produit
+                 affiche déjà le nom. Le champ reste sur le modèle et sur le
+                 formulaire, pour le matériel saisi sans produit au catalogue. -->
+            <list string="Équipement" editable="bottom">
+                <field name="partner_id" optional="hide"/>
+                <field name="product_id" options="{'no_quick_create': True}"/>
+                <field name="product_name" readonly="1" force_save="1" optional="show"/>
+                <field name="product_ref"/>
+                <field name="serial_number"/>
+                <field name="hardware_kit" optional="show"/>
+                <field name="purchase_date" optional="hide"/>
+                <field name="expiry_date"/>
+                <field name="status" widget="badge" decoration-success="status=='active'" decoration-danger="status=='archived'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_jaltest_equipment_form" model="ir.ui.view">
+        <field name="name">jaltest.equipment.form</field>
+        <field name="model">jaltest.equipment</field>
+        <field name="arch" type="xml">
+            <form string="Équipement">
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="product_ref"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id"/>
+                            <field name="product_id" options="{'no_quick_create': True}"/>
+                            <field name="product_name"/>
+                            <field name="hardware_kit"/>
+                        </group>
+                        <group>
+                            <field name="serial_number"/>
+                            <field name="status" widget="badge"/>
+                            <field name="purchase_date"/>
+                            <field name="expiry_date"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Licences" name="licences">
+                            <field name="licence_ids">
+                                <list editable="bottom">
+                                    <field name="name"/>
+                                    <field name="activation_date"/>
+                                    <field name="expiry_date"/>
+                                    <field name="status" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Interventions SAV" name="support_cases">
+                            <field name="support_case_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="user_id"/>
+                                    <field name="priority"/>
+                                    <field name="status" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes" placeholder="Notes techniques ou observations..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_jaltest_licence_all" model="ir.actions.act_window">
+        <field name="name">Toutes les licences</field>
+        <field name="res_model">jaltest.equipment.licence</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucune licence trouvée</p>
+        </field>
+    </record>
+
+</odoo>
