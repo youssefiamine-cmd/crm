@@ -47,8 +47,7 @@
                  statistique de la fiche partenaire ouvre les dossiers par sa
                  propre act_window (res_partner.py:484-496), qui ne porterait
                  pas ce contexte. Sur l'arch, la règle voyage avec la vue. -->
-            <form string="Dossier commercial" class="o_jaltest_full_width o_field_highlight"
-                  create="0">
+            <form string="Dossier commercial" class="o_jaltest_full_width o_field_highlight">
                 <header>
                     <!-- Plus aucun bouton d'étape depuis 19.0.12.0.0 : l'étape
                          avance d'elle-même à chaque enregistrement (write() sur
@@ -443,9 +442,7 @@
         <field name="name">commercial.deal.list</field>
         <field name="model">commercial.deal</field>
         <field name="arch" type="xml">
-            <!-- create="0" : voir la note détaillée sur le formulaire. -->
             <list string="Contacts Jaltest" sample="1"
-                  create="0"
                   decoration-muted="state == 'cancel'"
                   decoration-success="state == 'done'">
                 <!-- Colonnes orientées client. Elles décrivent le partenaire
@@ -498,14 +495,7 @@
         <field name="name">commercial.deal.kanban</field>
         <field name="model">commercial.deal</field>
         <field name="arch" type="xml">
-            <!-- create="0" ici aussi, sinon le garde-fou ne tient pas : le
-                 kanban figure dans le view_mode de l'action du menu
-                 (list,kanban,form), il est donc à un clic de la liste et
-                 rendrait le bouton Nouveau par sa propre arch.
-                 quick_create="false" ne concerne que la création en ligne dans
-                 une colonne, pas le bouton. -->
-            <kanban default_group_by="state" sample="1" quick_create="false"
-                    create="0">
+            <kanban default_group_by="state" sample="1" quick_create="false">
                 <field name="state"/>
                 <progressbar field="activity_state"
                              colors='{"planned": "success", "today": "warning", "overdue": "danger"}'/>
@@ -608,10 +598,10 @@
         <field name="res_model">commercial.deal</field>
         <field name="view_mode">list,kanban,form</field>
         <field name="search_view_id" ref="view_commercial_deal_search"/>
-        <field name="context">{'default_user_id': uid}</field>
+        <field name="context">{'default_user_id': uid, 'default_state': 'contact'}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Aucun contact pour le moment</p>
-            <p>Les contacts arrivent depuis la liste des prospects, via « Passer en contact ».</p>
+            <p>Cliquez sur Nouveau pour créer un contact, ou importez depuis les Prospects.</p>
         </field>
     </record>
 
